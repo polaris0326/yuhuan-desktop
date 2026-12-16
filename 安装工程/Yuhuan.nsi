@@ -16,7 +16,7 @@ SetFont "Microsoft YaHei UI" 9
 !include "nsDialogs.nsh"
 
 !define APP "桌面玉环"
-!define VERSION "0.9.6"
+!define VERSION "0.9.7"
 !define APPFILE "桌面玉环.exe"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YuhuanDesktop"
 !define MARK "桌面玉环 · 登录后陪伴 (Yuhuan.Desktop.03)"
@@ -25,7 +25,7 @@ SetFont "Microsoft YaHei UI" 9
  !define APPDIR ".."
 !endif
 !ifndef PACKAGE
- !define PACKAGE "..\..\桌面玉环-0.9.6-安装版.exe"
+ !define PACKAGE "..\..\桌面玉环-0.9.7-安装版.exe"
 !endif
 Name "${APP} ${VERSION}"
 OutFile "${PACKAGE}"
@@ -34,11 +34,11 @@ InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
 BrandingText "桌面玉环   ·   Windows x64"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-VIProductVersion "0.9.6.0"
+VIProductVersion "0.9.7.0"
 VIAddVersionKey /LANG=2052 "ProductName" "桌面玉环"
 VIAddVersionKey /LANG=2052 "FileDescription" "桌面玉环安装程序"
-VIAddVersionKey /LANG=2052 "ProductVersion" "0.9.6"
-VIAddVersionKey /LANG=2052 "FileVersion" "0.9.6.0"
+VIAddVersionKey /LANG=2052 "ProductVersion" "0.9.7"
+VIAddVersionKey /LANG=2052 "FileVersion" "0.9.7.0"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "桌面玉环"
 !define MUI_ICON "Yuhuan.ico"
 !define MUI_UNICON "Yuhuan.ico"

@@ -254,7 +254,7 @@ func _voiced(tex:Texture2D,p:Vector2,sc:float,dir:float,id:int,tilt:=0.) -> void
 	var m:=coat.profile(id)
 	var yaw:float=m[9]
 	draw_set_transform(p+(mouth*size).rotated(tilt),tilt-dir*yaw,size*Vector2(m[10],m[11]))
-	Muzzle.paint(self,v.x)
+	Muzzle.paint(self,v.x,coat.style,true)
 	draw_set_transform(Vector2.ZERO)
 
 func pose_id() -> int:

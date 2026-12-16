@@ -2,11 +2,11 @@ extends RefCounted
 
 # 每项标注上唇接缝、颊线倾角、半宽和全开高度，单位为原图像素。
 const LIPS:={
-	0:[[285,299,.30,23,33],[346,411,.39,26,37],[350,476,.30,22,33],[322,302,.31,23,33],[340,333,.36,23,34]],
-	1:[[811,171,.29,12,19],[848,198,.23,13,20],[828,215,.14,9,15],[851,176,.24,14,20],[857,166,.04,10,18]],
-	3:[[75,417,.28,11,16],[96,469,.28,13,16],[150,482,.27,13,13],[84,423,.33,11,13],[94,427,.28,13,15]],
-	4:[[769,348,.32,12,16],[770,399,.38,16,22],[763,421,.37,14,20],[776,349,.34,13,18],[760,365,.22,13,17]],
-	5:[[220,784,.38,13,20],[199,838,.46,13,20],[220,864,.42,14,21],[240,786,.45,14,20],[215,765,.34,11,19]]
+	0:[[285,299,.30,23,33],[346,411,.39,26,37],[349,476,.30,22,33],[320,302,.31,23,33],[339,333,.36,23,34]],
+	1:[[807,174,.33,12,19],[841,198,.37,12,18],[829,216,.16,9,15],[847,179,.33,12,18],[852,168,.31,10,17]],
+	3:[[75,418,.28,11,16],[96,469,.28,13,16],[150,483,.18,13,13],[84,426,.33,11,13],[93,428,.28,12,14]],
+	4:[[769,347,.32,12,16],[770,399,.38,16,22],[762,419,.37,13,18],[776,347,.34,13,18],[766,366,.12,10,13]],
+	5:[[219,785,.38,13,20],[196,838,.46,13,20],[220,864,.42,14,21],[238,788,.45,14,20],[214,767,.34,11,19]]
 }
 var pos:=Vector2.ZERO
 var slope:=.0
@@ -18,8 +18,14 @@ var center:=-1
 var right:=-1
 var left:=-1
 var awake:=false
+var skin:int
+var side_view:bool
+var line_only:bool
 
 func prepare(style:int,pose:int,r:Rect2,sz:Vector2,xs:PackedFloat32Array,ys:PackedFloat32Array) -> void:
+	skin=style
+	side_view=pose==1
+	line_only=(style==2 and pose==1) or (style==4 and pose==4)
 	awake=LIPS.has(pose)
 	if not awake:return
 	var ref:Array=LIPS[pose][style]
@@ -49,7 +55,11 @@ func bind(rest:PackedVector2Array,style:int,pose:int) -> void:
 		if dist.z<d.z:left=i
 		d=d.min(dist)
 		var w:=(1.-smoothstep(.72,1.88,absf(q.x)))*smoothstep(.01,.79,q.y)*(1.-smoothstep(1.22,2.85,q.y))
-		offset[i]=axis*w*.63
+		offset[i]=axis*w*.35
+		# Q 版侧脸和插画低头时下唇紧贴轮廓，只弯动原画嘴线。
+		if line_only:
+			var line:=(1.-smoothstep(.04,1.32,absf(q.x)))*(1.-smoothstep(.02,.83,absf(q.y)))
+			offset[i]+=axis*(.32*line)
 		if pose==0:
 			# 两侧胡须垫围绕上唇中线收起。下巴仍按录音单独开合。
 			var x:=absf(q.x)
@@ -58,45 +68,52 @@ func bind(rest:PackedVector2Array,style:int,pose:int) -> void:
 			cheeks[i]=-axis*(height*corner*blend)
 
 func draw(c:CanvasItem,verts:PackedVector2Array,rest:PackedVector2Array,scale:float,jaw:float) -> void:
-	if not awake or jaw<.044:return
+	if not awake or line_only or jaw<.065:return
 	var turn:=(rest[right]-rest[left]).angle_to(verts[right]-verts[left])
 	c.draw_set_transform(verts[center],slope+turn,span*scale)
-	paint(c,jaw)
+	paint(c,jaw,skin,side_view)
 	c.draw_set_transform(Vector2.ZERO)
 
-# 顺着上唇的两瓣弧线张合，舌尖只在较大开口时露出。
-static func paint(c:CanvasItem,jaw:float) -> void:
-	if jaw<.044:return
-	var width:=.55+.339*sqrt(jaw)
+# 上缘沿原画的唇缝向两侧下弯。闭合时宽度和透明度同时归零，保留毛色与胡须纹理。
+static func paint(c:CanvasItem,jaw:float,style:int=3,profile:bool=false) -> void:
+	var amount:=clampf((jaw-.065)/.935,.0,1.)
+	if amount<=.0:return
+	var ink:=style==2
+	if ink and profile:return
+	var soft:=style==0 or style==3
+	var width:=(.56 if profile else .66)*sqrt(amount)
+	var depth:=(.54 if profile else .56)*amount
+	var alpha:=smoothstep(.0,.46,amount)*(.77 if soft else .93)
+	var throat:=Color("633633") if not ink else Color("80493c")
+	var edge:=Color("98635a") if soft else Color("884e45")
+	var tongue:=Color("d58981") if not ink else Color("e59a85")
+	var show:=smoothstep(.48,1.,amount)
 	var pts:=PackedVector2Array()
 	var colors:=PackedColorArray()
 	var faces:=PackedInt32Array()
-	var throat:=Color("381c20")
-	var edge:=Color("683b39")
-	var tongue:=Color("db8d8a")
-	var show:=smoothstep(.27,.87,jaw)
-	var alpha:=smoothstep(.04,.212,jaw)
 	for i in 25:
 		var u:=(i-12.)/12.
-		var v:=sqrt(maxf(0,1.-u*u))
-		var h:=pow(v,1.56)
-		var x:=width*u
-		var top:=.119*sin(absf(u)*2.1)-.032*v
-		var base:=.111+jaw*.827*h
-		var floor_y:=lerpf(top,base,.877)
-		var height:=(base-top)*.384*show*sqrt(maxf(0.,1.-u*u*2.04))
-		var peak:=floor_y-height
-		var shade:=smoothstep(.0,.15,height)
-		var pink:=Color("884b4d").lerp(tongue,.21+.79*shade)
-		var color:=throat.lerp(pink,shade)
-		var bottom:=edge.lerp(tongue,shade*.91)
-		var a:=alpha*smoothstep(0.,.31,v)
-		var y:=[top-.085*v,top,lerpf(top,peak,.57),peak,peak+height*.32,floor_y,base,base+.117*v]
-		var cc:=[Color(edge,.0),Color(edge,a*.94),Color(throat,a),Color(throat,a),Color(color,a),Color(bottom,a),Color(edge,a*.86),Color(edge,.0)]
-		for row in 8:
-			pts.append(Vector2(x,y[row]))
+		var side:=absf(u)
+		var curve:=sqrt(maxf(0.,1.-u*u))
+		# 侧脸的远端唇角较短，避免越过下巴轮廓。上下边在唇角相交，不留横线。
+		var x:=width*u*(.58 if profile and u<0. else 1.)
+		var drop:=minf(depth*.76,width*(.32 if ink else .48))
+		var top:=drop*side*(1.43-.43*side)-.012*curve
+		var base:=lerpf(depth,drop,side*side*side)
+		if ink:
+			top+=.084
+			base+=.084
+		var feather:=(.145 if soft else .078)*curve*sqrt(amount)
+		var a:=alpha*smoothstep(.0,.67,curve)
+		var rose:=show*smoothstep(.66,.98,curve)
+		var floor_color:=edge.lerp(tongue,rose)
+		var mid:=lerpf(top,base,.79-.22*rose*curve)
+		var ys:=[top-feather,top,lerpf(top,mid,.50),mid,lerpf(mid,base,.44),base,base+feather]
+		var cc:=[Color(edge,.0),Color(throat,.68*a),Color(throat,a),Color(throat,.96*a),Color(floor_color,a),Color(edge,.46*a),Color(edge,.0)]
+		for row in 7:
+			pts.append(Vector2(x,ys[row]))
 			colors.append(cc[row])
 			if i>0 and row>0:
-				var k:=i*8+row
-				faces.append_array(PackedInt32Array([k-9,k-1,k,k-9,k,k-8]))
+				var k:=i*7+row
+				faces.append_array(PackedInt32Array([k-8,k-1,k,k-8,k,k-7]))
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),faces,pts,colors)

@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="桌面玉环"
-config/version="0.9.6"
+config/version="0.9.7"
 run/main_scene="res://scenes/preview.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/low_processor_mode=true
