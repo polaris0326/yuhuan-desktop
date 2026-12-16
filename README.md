@@ -1,14 +1,14 @@
 # 桌面玉环
 
-一只住在 Windows 桌面上的猫。你打字时，玉环偶尔伸出两只爪子跟着敲。她也会自己找球玩、喝水、蜷起来睡觉。想陪她玩时，长按猫身就能摸摸头，或者带她进猫屋追逐。
+玉环是一只住在 Windows 桌面上的小公猫。你打字时，他偶尔也会伸爪跟着敲。你忙的时候，他会自己找球玩，困了就蜷起来睡一觉。
 
-**[下载 Windows x64 安装版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-x64-Setup.exe)**　·　**[下载便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-x64-Portable.zip)**　·　[全部发布附件](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.9.6)
+**[下载 Windows 安装版（64 位）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-x64-Setup.exe)**　·　**[下载便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-x64-Portable.zip)**　·　[更新说明](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.9.6)
 
 ![五套玉环外观](五套外观.png)
 
-## 三点，陪我玩
+## 产品演示
 
-[观看 48 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-Demo.mp4)　·　[下载内嵌短片的 PowerPoint](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-Demo.pptx)　·　[放映说明与检查记录](design/0.9.6/放映与验收.md)
+[看 48 秒演示](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-Demo.mp4)　·　[下载演示 PPT（含视频）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-Demo.pptx)　·　[放映说明](design/0.9.6/放映与验收.md)
 
 ![玉环在桌边跟敲、拍球、追小鼠和入睡](design/0.9.6/短片分镜.jpg)
 
@@ -30,10 +30,10 @@
 
 五套外观分别调整了抬爪、翻掌与落爪的弧度。吃喝时区分碗的前沿、后沿和口鼻，玩玩具时按实际接触位置调整前爪遮挡。
 
-[看 25 秒新旧对比](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.6-Motion-Review.mp4)　·　[招手](design/0.9.6/招手对照.jpg)　·　[吃喝](design/0.9.6/吃喝分层.jpg)　·　[玩具](design/0.9.6/玩具分层.jpg)
+[招手](design/0.9.6/招手对照.jpg)　·　[吃喝](design/0.9.6/吃喝分层.jpg)　·　[玩具](design/0.9.6/玩具分层.jpg)
 
 ## 开发
 
-用 Godot 4.7 打开 [项目](项目/project.godot)。[构建说明](安装工程/构建说明.md)包括原生扩展、安装包、便携包与自检步骤。[历史动作回放包](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.9.6/Yuhuan-0.9.4-Review.zip)保留 0.9.4 的逐帧素材，供对照使用。
+用 Godot 4.7 打开 [项目](项目/project.godot)。[构建说明](安装工程/构建说明.md)包括原生扩展、安装包、便携包与自检步骤。
 
 [场景设计](design/关卡与动作.md)　·　[产品演示分镜](design/0.9.6/创意与分镜.md)　·　[Godot 许可与第三方声明](GODOT-LICENSES.txt)

@@ -1,6 +1,4 @@
-62ebcfeb3379a8d7e7104dde15cfe197a0f307203c7ac0bf42a1cba4ad8ecef4  Yuhuan-0.9.4-Review.zip
-fe5f7f701a4e8820a79fba0374fde2e4134b4b7dc74deda15c2c08d8f0e0e5c3  Yuhuan-0.9.6-Demo.mp4
-96104702e7cd9c2e7dd7caaba11f5298d0082ddad177999cef09a2daa8fca3c4  Yuhuan-0.9.6-Demo.pptx
-158984592c09a4c952392691ef6e4715ffb2f9b7c02555b4e66f7ad234ff7a65  Yuhuan-0.9.6-Motion-Review.mp4
-bfd7383264014cb9da301c09a4c96419f73d4ce77caea5137a0b184f628abd5f  Yuhuan-0.9.6-x64-Portable.zip
 ec7d4a598dede5961dea631ea011722ab0d0769f2ed6c0113f2ad0cc4541aafd  Yuhuan-0.9.6-x64-Setup.exe
+bfd7383264014cb9da301c09a4c96419f73d4ce77caea5137a0b184f628abd5f  Yuhuan-0.9.6-x64-Portable.zip
+a741f871720410ffca2bdf5f539501ee341636a62e5b2dab3eb7a9efa04b7a64  Yuhuan-0.9.6-Demo.mp4
+91e0204c6524bc113ea3068995eb28ac3a651450ffe456c30d0c24d088fdf75d  Yuhuan-0.9.6-Demo.pptx
