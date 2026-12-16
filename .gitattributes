@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=lf
+*.nsi text eol=lf
+*.png binary
+*.jpg binary
+*.wav binary
+*.dll binary
+*.ico binary
+*.bmp binary

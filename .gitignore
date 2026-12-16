@@ -1,0 +1,33 @@
+# 本地构建及 Godot 编辑器缓存
+/dist/
+**/.godot/
+**/.import/
+**/.mono/
+**/export/
+**/export_credentials.cfg
+*.pck
+*.tmp
+*.log
+*.pdb
+*.obj
+*.lib
+*.exe
+*.zip
+*.mp4
+*.pptx
+*.dll
+!/项目/native/YuhuanPulse.dll
+# 个人偏好、本地配置和工具
+*.yuhuan
+companion-v*.cfg
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+*.p12
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

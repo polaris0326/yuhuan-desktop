@@ -1,0 +1,15 @@
+.godot/
+.mono/
+.import/
+bin/
+obj/
+export/
+*.pck
+*.exe
+*.tmp
+*.log
+*.zip
+.idea/
+.vs/
+Thumbs.db
+.DS_Store

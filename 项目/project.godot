@@ -1,0 +1,35 @@
+; 桌面玉环 · 灵动版
+config_version=5
+
+[application]
+
+config/name="桌面玉环"
+config/version="0.9.6"
+run/main_scene="res://scenes/preview.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/low_processor_mode=true
+run/low_processor_mode_sleep_usec=16000
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 0)
+
+[display]
+
+window/size/viewport_width=138
+window/size/viewport_height=176
+window/size/resizable=false
+window/size/borderless=true
+window/size/transparent=true
+window/size/always_on_top=true
+window/size/sharp_corners=true
+window/stretch/mode="disabled"
+window/per_pixel_transparency/allowed=true
+window/energy_saving/keep_screen_on=false
+window/subwindows/embed_subwindows=false
+window/dpi/allow_hidpi=true
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 0)
