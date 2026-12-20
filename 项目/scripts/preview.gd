@@ -6,7 +6,13 @@ const POSES := ["歪头坐", "侧身站", "垂爪睡", "伏低", "拍球", "举�
 const SCALE_BY_POSE := [1.0, 0.82, 0.64, 1.28, 1.43, 1.04, 1.1]
 const ART_ORDER := [3,0,1,2,4]
 const NAMES := ["日常陪伴", "逗猫绳", "小球", "猫抓轮", "弹簧花", "肥皂泡", "发条鼠", "追蝴蝶"]
-const SAVE_PATH := "user://companion-v4.cfg"
+const SAVE_PATH := "user://companion-v5.cfg"
+const Radio=preload("res://scripts/radio.gd")
+var radio:=Radio.new()
+var updater:=preload("res://scripts/updater.gd").new()
+var recital:=preload("res://scripts/radio_pose.gd").new()
+const Modes=preload("res://scripts/modes.gd")
+var modes:=Modes.new()
 const Habits = preload("res://scripts/habits.gd")
 const Rig = preload("res://scripts/rig.gd")
 const Companion = preload("res://scripts/companion.gd")
@@ -91,6 +97,7 @@ func _ready() -> void:
 	film = OS.get_cmdline_user_args().has("--film")
 	sfx.enabled=not checking and not film and not smoke
 	add_child(sfx)
+	radio.mount(self)
 	has_native = ClassDB.class_exists(&"YuhuanPulse")
 	get_window().mouse_entered.connect(func(): inside_window=true)
 	get_window().mouse_exited.connect(func(): inside_window=false)
@@ -118,6 +125,7 @@ func _ready() -> void:
 	started=true
 	_cadence()
 	if not film and not _start_desktop(smoke):return
+	if not smoke and not film:updater.init()
 	if smoke:
 		_window_test.call_deferred()
 	if film:
@@ -141,11 +149,25 @@ func _write_traits(cfg:ConfigFile) -> void:
 		cfg.set_value("appearance",["mouth","eyes","paws","travel"][j],b.traits[j])
 
 func _restore() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH)!=OK and cfg.load("user://companion-v3.cfg")!=OK and cfg.load("user://companion-v2.cfg")!=OK and cfg.load("user://yuhuan.cfg")!=OK: return
+	var cfg:=ConfigFile.new()
+	var upgrade:=cfg.load(SAVE_PATH)!=OK
+	if upgrade:
+		if cfg.load("user://companion-v4.cfg")!=OK and cfg.load("user://companion-v3.cfg")!=OK and cfg.load("user://companion-v2.cfg")!=OK and cfg.load("user://yuhuan.cfg")!=OK:return
+		# 旧版会写入默认的 false，无法据此区分主动关闭。只在首次升级时迁移到新默认值。
+		cfg.set_value("pet","fullscreen",true)
 	_configure(cfg)
+	if upgrade:
+		dirty=true
+		_save()
 
 func _configure(cfg:ConfigFile) -> void:
+	modes=Modes.new()
+	modes.restore(cfg)
+	radio.restore(cfg)
+	_apply_settings(cfg)
+	_preferences()
+
+func _apply_settings(cfg:ConfigFile) -> void:
 	_read_traits(cfg)
 	fps_index=clampi(int(cfg.get_value("pet","fps",2)),0,2)
 	room_view=clampi(int(cfg.get_value("pet","room_view",0)),0,5)
@@ -155,7 +177,7 @@ func _configure(cfg:ConfigFile) -> void:
 	if point is Vector2i:saved_place=point
 	life.self_play=bool(cfg.get_value("pet","autoplay",true))
 	life.small_moves=bool(cfg.get_value("pet","moves",true))
-	avoid_fullscreen=bool(cfg.get_value("pet","fullscreen",false))
+	avoid_fullscreen=bool(cfg.get_value("pet","fullscreen",true))
 	idle_lock=bool(cfg.get_value("pet","lock",true))
 	life.change_rate(int(cfg.get_value("pet","rate",1)),true)
 	for i in range(1,8):
@@ -165,11 +187,13 @@ func _configure(cfg:ConfigFile) -> void:
 	scale_id=clampi(int(cfg.get_value("pet","size",2)),0,HEIGHTS.size()-1)
 	is_pinned=bool(cfg.get_value("pet","pin",true))
 	auto_rest=bool(cfg.get_value("pet","idle",true))
+	life.set_rest(auto_rest and bool(cfg.get_value("pet","long_rest",false)))
 	interactions=maxi(0,int(cfg.get_value("pet","plays",0)))
 
 func _preferences() -> ConfigFile:
 	var cfg:=ConfigFile.new()
 	_write_traits(cfg)
+	radio.save(cfg)
 	cfg.set_value("pet","fps",fps_index)
 	cfg.set_value("pet","room_view",room_view)
 	cfg.set_value("pet","volume",sfx.volume)
@@ -179,6 +203,7 @@ func _preferences() -> ConfigFile:
 	cfg.set_value("pet","pin",is_pinned)
 	cfg.set_value("pet","sense",sense)
 	cfg.set_value("pet","idle",auto_rest)
+	cfg.set_value("pet","long_rest",life.long_rest)
 	cfg.set_value("pet","plays",interactions)
 	cfg.set_value("pet","autoplay",life.self_play)
 	cfg.set_value("pet","moves",life.small_moves)
@@ -187,6 +212,7 @@ func _preferences() -> ConfigFile:
 	cfg.set_value("pet","place",saved_place)
 	cfg.set_value("pet","rate",life.rate)
 	for i in range(1,8):cfg.set_value("favorites",str(i),life.preference[i])
+	modes.remember(cfg)
 	return cfg
 
 func _save() -> void:
@@ -196,6 +222,7 @@ func _save() -> void:
 	flush_countdown=5.0
 
 func _exit_tree() -> void:
+	updater.shutdown()
 	_save()
 	if tray:
 		_native(9)
@@ -274,6 +301,7 @@ func _present(first:=false) -> void:
 		elif pose_id==0:
 			guard.x=6.
 			extra.x=12.
+			extra.y=9.
 	position=(guard*height_factor).ceil()
 	var target:=Vector2i(((size_units+extra)*height_factor).ceil())
 	anchor_px=Vector2i((anchor*height_factor).round()+position)
@@ -335,7 +363,7 @@ func _track_edges() -> void:
 func _refresh_hit(force:=false) -> void:
 	if checking: return
 	if patrol.active:
-		var key:=patrol.frame()*2+int(patrol.face<0)+64*int(pointer_down)+128*roundi(patrol.lift()/3.)
+		var key:=patrol.outline_key()+64*int(pointer_down)
 		if force or key!=patrol.last_hit:
 			patrol.last_hit=key
 			var poly:=patrol.hit()
@@ -345,6 +373,7 @@ func _refresh_hit(force:=false) -> void:
 			get_window().mouse_passthrough_polygon=poly
 		return
 	var tag:=(1 if b.typing>0 or b.mouse_use>0 or b.salute<.94 or b.wash>0 or b.knead>0 or b.light>0 else 0)+(2 if b.heart<1.23 or b.sleep>.3 else 0)+(4 if b.flit<4.62 else 0)
+	if recital.weight>.001:tag|=16
 	if pointer_down and not moving:tag|=8
 	if toys.mode!=0:
 		# 在道具移动出缓冲范围时才重建边界，避免透明玩具区占满一个大矩形。
@@ -375,6 +404,8 @@ func _refresh_hit(force:=false) -> void:
 		if tag&2:
 			pts.append((eye+Vector2(61,-54))*height_factor)
 			pts.append((eye+Vector2(64,10))*height_factor)
+		if tag&16:
+			_bounds(pts,keyboard_position()+Vector2(0,-12),Vector2(80,60))
 		if tag&4:
 			pts.append((eye+Vector2(-77,-63))*height_factor)
 			pts.append((eye+Vector2(77,-63))*height_factor)
@@ -431,10 +462,14 @@ func _draw() -> void:
 		toys.sparks(self)
 		draw_set_transform(Vector2.ZERO)
 	if toys.mode==0 and pose_id==0:
-		details.mouse_device(self,keyboard_position()+Vector2(0,7)+offset,height_factor,b)
-		details.keyboard(self,keyboard_position(),height_factor,b)
-		details.blanket(self,keyboard_position(),height_factor,b)
+		if recital.hands>.001:
+			recital.draw(self,keyboard_position()+Vector2(0,7)+offset,height_factor)
+		else:
+			details.mouse_device(self,keyboard_position()+Vector2(0,7)+offset,height_factor,b)
+			details.keyboard(self,keyboard_position(),height_factor,b)
+			details.blanket(self,keyboard_position(),height_factor,b)
 		rig.draw_arms(self,art,draw_origin+offset,height_factor)
+		recital.ambience(self,keyboard_position()+Vector2(0,7)+offset,height_factor)
 		details.light_spot(self,keyboard_position(),height_factor,b)
 		details.accents(self,eye,height_factor,b)
 	if dinner.kind>0:dinner.draw(self,draw_origin+offset,sz,height_factor,style_id,b,rig,art)
@@ -466,7 +501,7 @@ func _listen() -> void:
 func _copy(keys:int,clicks:int,move:Vector2) -> void:
 	var prior:=b.tap_count
 	var pushes:=b.click_count
-	b.follow(keys,clicks,move,b.love<.03 and b.salute>.89 and not pointer_down and not moving and life.thought==0)
+	b.follow(keys,clicks,move,recital.hands==0. and b.love<.03 and b.salute>.89 and not pointer_down and not moving and life.thought==0)
 	for j in b.tap_count-prior:sfx.play("key",-5.)
 	for j in b.click_count-pushes:sfx.play("click",-3.)
 
@@ -501,6 +536,9 @@ func _sense(dt:float) -> void:
 		interactions+=1
 		dirty=true
 
+func _concert() -> bool:
+	return radio.dance and radio.playing() and radio.selected in [2,3,4] and fposmod(radio.clock,76.)<56. and toys.mode==0 and pose_id==0
+
 func _advance(dt:float) -> void:
 	var aim:Variant=null
 	if toys.mode!=0:
@@ -516,15 +554,18 @@ func _advance(dt:float) -> void:
 			interactions+=toys.hits-before
 			dirty=true
 		aim=toys.prop-eye
-	b.free_time=life.small_moves and life.thought==0 and dinner.kind==0
+	b.free_time=not _concert() and life.small_moves and life.thought==0 and dinner.kind==0
 	if not b.free_time:b.flit=10
-	b.advance(dt,auto_rest and pose_id==0,aim,moving)
+	b.advance(dt,auto_rest and pose_id==0 and not _concert(),aim,moving)
 	if life.napping:
 		b.breath=sin(life.nap_age*1.94)*1.45
 		b.tail*=.09
 		b.lean*=.15
 	life.animate(b)
 	b.respond(sfx.expression())
+	var idle:bool=toys.mode==0 and pose_id==0 and not life.napping and dinner.kind==0 and life.thought==0
+	idle=idle and b.typing+b.mouse_use<.001 and b.salute>.96 and b.love<.04 and b.flit>=4.6
+	recital.animate(dt,radio,b,idle and not moving and not pointer_down and b.sleep<.48)
 	dinner.advance(dt,b,sfx)
 	if life.thought==Habits.TOUCH and not life.finishing:
 		var tap:=2 if life.elapsed>=2.94 else (1 if life.elapsed>=1.51 else 0)
@@ -553,7 +594,7 @@ var probe_tick:=-1
 var probe_point:=Vector2i.ZERO
 var trial:=false
 var started:=false
-var avoid_fullscreen:=false
+var avoid_fullscreen:=true
 var screen_hidden:=false
 var force_visible:=false
 var poll_full:=0.
@@ -625,7 +666,7 @@ func _visibility(hide:bool,from_screen:=false) -> void:
 	if not from_screen and not hide and screen_hidden:force_visible=true
 	screen_hidden=from_screen and hide
 	if hide:
-		if patrol.active:_stop_patrol()
+		if patrol.active and not from_screen:_stop_patrol()
 		_close_quick()
 		sfx.quiet()
 		_set_join(false)
@@ -635,7 +676,8 @@ func _visibility(hide:bool,from_screen:=false) -> void:
 	b.clear_sensing()
 	if not hide:
 		OS.low_processor_usage_mode_sleep_usec=16000
-		_present()
+		if patrol.active:_refresh_hit(true)
+		else:_present()
 	_sync(true)
 	queue_redraw()
 
@@ -666,7 +708,7 @@ func _start_patrol() -> void:
 	_present()
 	var win:=get_window()
 	var bounds:=DisplayServer.screen_get_usable_rect(win.current_screen)
-	patrol.start(bounds,win.position+anchor_px,height_factor,style_id)
+	patrol.start(bounds,win.position+anchor_px,height_factor,style_id,life.rate)
 	win.title="玉环 · 桌面巡航 · "+designs[style_id].label
 	# 不扩大为全屏透明层，始终是围着猫身的小窗口。
 	position=Vector2.ZERO
@@ -704,10 +746,11 @@ func _patrol_tick(dt:float) -> void:
 			_stop_patrol(true)
 			return
 		patrol.tick(dt,sfx)
-		win.position=patrol.corner()
+		var corner:=patrol.corner()
+		if win.position!=corner:win.position=corner
 	_refresh_hit()
 	queue_redraw()
-	_cadence()
+	_cadence(30 if patrol.phase==patrol.WAIT else 0)
 
 func _sleep_mark() -> Vector2:
 	return draw_origin+Vector2(sz.x*.19,0.)
@@ -773,6 +816,7 @@ func _do_life(dt:float) -> void:
 			sfx.react("snack",.5 if dinner.kind==2 else .21,true)
 			_choose(50)
 		return
+	if _concert() and life.thought==0:return
 	if dinner.automatic and not lock and not life.napping and pose_id==0 and toys.mode==0:
 		dinner.next_time-=dt
 		if dinner.next_time<=0 and life.thought==0 and b.typing+b.mouse_use<.01 and b.salute>1. and b.love==0. and b.sleep<.41:
@@ -803,13 +847,39 @@ func _cadence(rest:=0) -> void:
 	OS.low_processor_usage_mode=rest>0
 	OS.low_processor_usage_mode_sleep_usec=800
 
+func _update_tick(delta:float) -> bool:
+	if not updater.enabled:return false
+	var serial:int=updater.serial
+	var quiet:=not hidden_pet and loft==null and quick==null and not pointer_down
+	updater.tick(delta,quiet)
+	if updater.serial!=serial and card is Shelf:card.queue_redraw()
+	if updater.notify and tray and quiet and _native(12)==0:
+		updater.notify=false
+		_native(20)
+	if updater.phase=="ready":
+		if loft!=null:
+			updater.cancel()
+			return false
+		dirty=true
+		_save()
+		if dirty:
+			updater.cancel()
+			return false
+		if updater.commit():
+			_close_quick()
+			get_tree().quit()
+			return true
+	return false
+
 func _process(delta:float) -> void:
+	radio.update(delta)
 	if file_busy:return
 	if quick!=null and not (smoke and not trial):
 		popup_age+=delta
 		if quick.has_focus():had_focus=true
 		elif had_focus and popup_age>.18:_close_quick()
 	if checking or (smoke and not trial) or film:return
+	if not smoke and _update_tick(delta):return
 	if loft!=null:_cadence(45 if playroom.a.paused or playroom.views.browsing else 0)
 	if tray:
 		var cmd:=_native(4)
@@ -817,10 +887,10 @@ func _process(delta:float) -> void:
 			_choose(cmd)
 			if cmd==40:return
 		if loft!=null:return
-		if avoid_fullscreen and not trial:
+		if avoid_fullscreen and not trial and quick==null:
 			poll_full-=delta
 			if poll_full<=0:
-				poll_full=.85
+				poll_full=.32
 				_screen_change(_native(12)!=0)
 	if loft!=null:return
 	if hidden_pet:
@@ -852,7 +922,7 @@ func _process(delta:float) -> void:
 	_advance(dt)
 	_sync()
 	var quiet:bool=sfx.voice=="" and not pointer_down and quick==null and dinner.kind==0 and toys.mode==0 and b.idle>5.5 and b.flit>4.6 and modulate.a==1 and life.thought==0
-	quiet=quiet and b.blink_phase>.45 and b.hold_look<=0. and b.ear<=.01 and b.since_mouse>1.3 and b.typing+b.mouse_use<.01
+	quiet=quiet and recital.hands==0. and b.blink_phase>.45 and b.hold_look<=0. and b.ear<=.01 and b.since_mouse>1.3 and b.typing+b.mouse_use<.01
 	_cadence((24 if life.napping else 45) if quiet else 0)
 
 
@@ -905,8 +975,9 @@ func _set_look(id:int) -> void:
 	_save()
 
 func _choose(id:int) -> void:
-	if id==126:
+	if id in [126,127]:
 		_open_menu()
+		if id==127 and card is Shelf:card._go(Shelf.UPDATES)
 		return
 	active_idle=0
 	if id in [120,123]:
@@ -1019,6 +1090,8 @@ func _import_file(path:String,undo:=false) -> bool:
 	_switch_mode(0)
 	if tray and joined:_set_join(false)
 	_configure(cfg)
+	if not avoid_fullscreen:_screen_change(false)
+	poll_full=0.
 	_present(true)
 	saved_place=get_window().position+anchor_px
 	dirty=true
@@ -1079,18 +1152,79 @@ func _menu_data() -> Dictionary:
 	elif life.napping:status="睡梦中"
 	elif dinner.kind:status="喝水中" if dinner.kind==1 else "吃饭中"
 	elif toys.mode==0 and pose_id:status=POSES[pose_id]
-	return {"fps":fps_index,"msg":transfer_note,"bad":transfer_bad,"undo":FileAccess.file_exists(_backup_path()),
+	elif radio.playing():status=Radio.NAMES[radio.selected]
+	_preferences()
+	return {"updates":updater,"music":radio,"modes":modes.summaries(),"active":modes.active,"revert":not modes.undo.is_empty(),"fps":fps_index,"msg":transfer_note,"bad":transfer_bad,"undo":FileAccess.file_exists(_backup_path()),
 		"style":style_id,"status":status,"roaming":patrol.active,"nap":life.napping,"px":HEIGHTS[scale_id],
 		"play_key":"Ctrl+Alt+Y" if keys&2 else "快捷键占用","hide_key":"Ctrl+Alt+H" if keys&4 else "",
 		"hidden":hidden_pet,"tray":tray,"volume":sfx.volume,"scale":scale_id,"rate":life.rate,
-		"play":life.self_play,"moves":life.small_moves,"naps":auto_rest,"meals":dinner.automatic,
+		"play":life.self_play,"moves":life.small_moves,"naps":auto_rest,"long_rest":life.long_rest,"meals":dinner.automatic,
 		"sense":sense,"pin":is_pinned,"lock":idle_lock,"full":avoid_fullscreen,"startup":_native(18),
 		"joined":joined,"room":loft!=null,"place":room_view,"toy":toys.mode}
+
+# 保存过的设置属于当前方案。只切换陪伴参数，不移动用户摆好的位置。
+func _profile_action(id:int,source:Window) -> void:
+	var cfg:=_preferences()
+	var refresh:=true
+	var note:=""
+	if id>=200 and id<200+modes.slots.size():
+		if modes.active==id-200:return
+		modes.choose(id-200)
+	elif id in [220,221]:
+		var problem:=modes.rename_or_copy(card.mode_name(),id==221)
+		if problem!="":
+			card.mode_error(problem)
+			return
+		note="已改名" if id==221 else "已保存为新模式"
+		refresh=false
+	elif id==222:
+		modes.reset()
+		note="已恢复"
+	elif id==223:
+		modes.erase_custom()
+		note="已删除，回到日常相伴"
+	elif id==224:
+		modes.revert()
+		note="已撤销恢复"
+	else:return
+	if refresh:
+		if patrol.active:
+			_stop_patrol(true)
+			cfg.set_value("pet","place",saved_place)
+		pending=-1
+		pending_solo=false
+		modulate.a=1.
+		_switch_mode(0)
+		Modes.apply(cfg,modes.slots[modes.active].values)
+		_apply_settings(cfg)
+		if not avoid_fullscreen:_screen_change(false)
+		poll_full=0.
+		_present()
+		_cadence()
+		_sync(true)
+	dirty=true
+	_save()
+	if dirty and not smoke and not checking:note="本次保存失败，请检查磁盘"
+	if quick==source:
+		card.update_panel(_menu_data())
+		card.mode_done(note)
 
 # 保持设置页打开，可连续调整多个开关。涉及改变动作的命令回到桌面再执行。
 func _menu_pick(id:int,source:Window) -> void:
 	if source!=quick or not card is Shelf:return
 	if file_busy:return
+	if card.page==Shelf.UPDATES and id>=updater.CHECK and id<=updater.CANCEL:
+		if id!=updater.APPLY or loft==null:updater.action(id)
+		card.queue_redraw()
+		return
+	if id>=Radio.START and card.page==Shelf.MUSIC:
+		radio.command(id)
+		if id<=Radio.MOVE:dirty=true
+		card.update_panel(_menu_data())
+		return
+	if id>=200 and id<=224:
+		_profile_action(id,source)
+		return
 	if id in [130,131]:
 		_transfer_dialog(id==130)
 		return
@@ -1103,7 +1237,7 @@ func _menu_pick(id:int,source:Window) -> void:
 	elif id==90:_native(19)
 	elif id in [110,111,112,113]:_volume(id-110)
 	elif id>=10 and id<=14:_set_look(id-10)
-	elif id in [33,34,35,64,65,66,69,80,81,82,105] or (id>=70 and id<=76 and not patrol.active):
+	elif id in [33,34,35,64,65,66,67,69,80,81,82,105,146,147,148] or (id>=70 and id<=76 and not patrol.active):
 		_apply_choice(id)
 		_sync(true)
 		_save()
@@ -1112,7 +1246,9 @@ func _menu_pick(id:int,source:Window) -> void:
 		if hidden_pet and id in [121,122,125]:_visibility(false)
 		_choose(id)
 		return
-	if quick==source:card.update_panel(_menu_data())
+	if quick==source:
+		card.update_panel(_menu_data())
+		if id==67:card._go(Shelf.HABITS)
 
 func _apply_choice(id: int) -> void:
 	match id:
@@ -1129,7 +1265,9 @@ func _apply_choice(id: int) -> void:
 
 		50,51,52,53,54,55,56,57: _switch_mode(id-50)
 		70,71,72,73,74,75,76: scale_id=id-70
-		80,81,82: life.change_rate(id-80)
+		80,81,82:
+			life.change_rate(id-80)
+			patrol.rate=life.rate
 		84:
 			life.napping=true
 			pose_id=6
@@ -1141,8 +1279,9 @@ func _apply_choice(id: int) -> void:
 		30,31: scale_id = clampi(scale_id + (1 if id == 31 else -1), 0, HEIGHTS.size()-1)
 		32: scale_id = 2
 		33: is_pinned = not is_pinned
-		34:
-			auto_rest=not auto_rest
+		34,146,147,148:
+			auto_rest=(not auto_rest) if id==34 else id!=146
+			life.set_rest(id==148)
 			b.wake()
 		35:
 			sense=not sense
@@ -1159,13 +1298,16 @@ func _apply_choice(id: int) -> void:
 		67:life.preference.fill(0)
 		69:
 			avoid_fullscreen=not avoid_fullscreen
+			poll_full=0.
 			if not avoid_fullscreen:_screen_change(false)
 		40:
 			get_tree().quit()
 			return
 		_: return
 	dirty=true
-	if patrol.active:_sync(true)
+	if patrol.active:
+		get_window().always_on_top=is_pinned and not smoke
+		_sync(true)
 	else:_present()
 
 const Tuning=preload("res://scripts/tuning.gd")
@@ -1412,6 +1554,18 @@ func _notification(what: int) -> void:
 		_save()
 
 func _verify() -> void:
+	if not updater.verify():
+		_fail("更新组件、版本比较或提醒检查失败")
+		return
+	if not preload("res://scripts/companion_checks.gd").music():
+		_fail("电台音轨或配置检查失败")
+		return
+	if not preload("res://scripts/companion_checks.gd").profiles():
+		_fail("配置隔离、模式恢复或迁移失败")
+		return
+	if not preload("res://scripts/companion_checks.gd").patrol():
+		_fail("巡航边界、帧率或节奏异常")
+		return
 	if not preload("res://scripts/room_checks.gd").run():
 		_fail("追逐验证失败")
 		return
@@ -2662,8 +2816,8 @@ func _test_walk_and_rest() -> bool:
 	_quick_pick(124)
 	if not patrol.active or listening==1:return false
 	var seen:={}
-	for frame in 1400:
-		_patrol_tick(.031)
+	for frame in 6000:
+		_patrol_tick(.04)
 		if not area.encloses(Rect2i(win.position,win.size)):return false
 		var id:=patrol.frame()
 		if seen.has(id):continue
@@ -2684,8 +2838,8 @@ func _test_walk_and_rest() -> bool:
 				print("HULL_MISS ",id," ",l," ",r," ",y)
 				return false
 		snap.save_png(root.path_join("patrol-%d.png"%id))
-		if seen.size()==21:break
-	if seen.size()!=21:return false
+		if seen.size()==17:break
+	if seen.size()!=17:return false
 	if not await _check_patrol_looks():return false
 	_choose(120)
 	var halt:=win.position
@@ -2719,7 +2873,7 @@ func _test_walk_and_rest() -> bool:
 				probe.tick(.025)
 				if not bounds.encloses(Rect2i(probe.corner(),probe.scaled)):return false
 				frames+=1
-			if probe.jumps<3:return false
+			if probe.jumps<1 or probe.jumps>3:return false
 	print("YUHUAN_PATROL_OK poses=",seen.size()," frames=",frames," return=true drag=true hide=true")
 	auto_rest=false
 	_choose(120)
@@ -2826,8 +2980,8 @@ func _check_patrol_looks() -> bool:
 		_choose(10+look)
 		if not patrol.active or patrol.coat.style!=look or patrol.time!=clock or patrol.home!=origin or before!=win.position:return false
 		var found:={}
-		for n in 3500:
-			_patrol_tick(.028)
+		for n in 6500:
+			_patrol_tick(.04)
 			if not area.encloses(Rect2i(win.position,win.size)):return false
 			var id:=patrol.frame()
 			var side:="L" if patrol.face<0 else "R"
@@ -2853,8 +3007,8 @@ func _check_patrol_looks() -> bool:
 					print("COAT_HULL_MISS ",key," ",l," ",r," ",y)
 					return false
 			snap.save_png(root.path_join("walk-"+key+".png"))
-			if seen.size()==42*(i+1):break
-		if found.size()!=21 or seen.size()!=42*(i+1):
+			if seen.size()==34*(i+1):break
+		if found.size()!=17 or seen.size()!=34*(i+1):
 			print("MISS_POSE ",i," ",seen.size()," ",found)
 			return false
 	print("YUHUAN_PATROL_COATS_OK frames=",seen.size()," sides=2 outfits=5 live=true")
@@ -2943,7 +3097,7 @@ func _test_panel() -> bool:
 				var edge:Vector2i=area.position+Vector2i(ix,iy)*area.size
 				if not area.encloses(Rect2i(_menu_corner(edge,dims,area),dims)):return false
 	quick.get_texture().get_image().save_png(root.path_join("menu.png"))
-	for id in [Shelf.LOOK,Shelf.HABITS,Shelf.SYSTEM,Shelf.BOX,Shelf.HOUSE,Shelf.CARE]:
+	for id in [Shelf.LOOK,Shelf.MODES,Shelf.SYSTEM,Shelf.BOX,Shelf.HOUSE,Shelf.CARE]:
 		if not await _panel_press(id) or card.page!=id:
 			print("MENU_HIT_FAIL ",id)
 			return false
@@ -2954,11 +3108,15 @@ func _test_panel() -> bool:
 				if not await _panel_press(10+look) or style_id!=look:return false
 			if not await _panel_press(73) or scale_id!=3:return false
 			if not await _panel_press(72):return false
-		if id==Shelf.HABITS:
+		if id==Shelf.MODES:
+			if not await _panel_press(Shelf.HABITS):return false
+			quick.get_texture().get_image().save_png(root.path_join("menu-13.png"))
 			var before:bool=auto_rest
-			if not await _panel_press(34) or auto_rest==before:return false
-			if not await _panel_press(34) or auto_rest!=before:return false
+			var old_rest:=life.long_rest
+			if not await _panel_press(146 if before else 147) or auto_rest==before:return false
+			if not await _panel_press((148 if old_rest else 147) if before else 146) or auto_rest!=before:return false
 			if not await _panel_press(Shelf.ASK) or not await _panel_press(Shelf.BACK):return false
+			if not await _panel_press(Shelf.BACK) or card.page!=Shelf.MODES:return false
 		if not await _panel_press(Shelf.BACK) or card.page!=0:return false
 	if not await _panel_press(124) or not patrol.active or quick!=null:return false
 	_choose(126)
@@ -2984,5 +3142,5 @@ func _test_panel() -> bool:
 	await get_tree().process_frame
 	if quick!=null:return false
 	_set_look(old)
-	print("YUHUAN_MENU_OK pages=8 corners=12 live_size=true switch_on_trip=true hidden_restore=true")
+	print("YUHUAN_MENU_OK pages=9 corners=12 live_size=true switch_on_trip=true hidden_restore=true")
 	return true

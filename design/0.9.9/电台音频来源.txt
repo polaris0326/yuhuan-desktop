@@ -1,0 +1,40 @@
+玉环电台 · 录音与音乐署名
+以下五段音频可在本机免费收听，无需账号。曲名是电台里的中文标题。下方按音轨列出原作、作者、加工方式与许可。相关许可适用于对应音频。
+
+01　窗边听雨　12:00
+Gentle Rain Mix (2018) — esh9419，CC0 1.0。
+https://freesound.org/people/esh9419/sounds/417616/
+作者使用了自己的 Rainstorm V2 和 jmbphilmes 的 Rain heavy 1 (rural)。使用完整混音，调整低频、响度和首尾淡化。
+
+02　林间初醒　20:00
+Dawnchorus-uk.ogg — Silas S. Brown，作者已将录音放入公有领域。
+https://commons.wikimedia.org/wiki/File:Dawnchorus-uk.ogg
+Birds in mixed forest.wav — De Auditieve Dienst，CC BY-SA 3.0 NL。
+https://commons.wikimedia.org/wiki/File:Birds_in_mixed_forest.wav
+取英国多塞特郡晨鸟实录的第 8 至 28 分钟，叠加荷兰混交林实录的 00:18 至 03:42。林底声分段交叠，调整频段、动态和音量。此混音按 CC BY-SA 3.0 NL 许可提供。
+https://creativecommons.org/licenses/by-sa/3.0/nl/deed.en
+
+03　猫爪夜场　11:10
+EDM Detection Mode — Kevin MacLeod (incompetech.com)，CC BY 4.0。
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500026
+Realizer — Kevin MacLeod (incompetech.com)，CC BY 4.0。
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900024
+对两首舞曲调整音量，首曲截至 06:04，在 06:00 开始交叉淡入第二首。曲速从 128 BPM 切到 125 BPM。
+
+04　风穿山谷　08:00
+Throat singing.wav — Metzik，CC BY 4.0。
+https://freesound.org/people/Metzik/sounds/244155/
+Overtone singing -Khoomei.wav、-Kargyraa.wav、-Sygyt.wav — nemaavla，CC0 1.0。
+https://freesound.org/people/nemaavla/sounds/240916/
+https://freesound.org/people/nemaavla/sounds/240917/
+https://freesound.org/people/nemaavla/sounds/240915/
+四段真人喉唱与泛音录音时长约 3 分 13 秒、13 秒、9 秒和 22 秒。选段、重新排序、部分再现，加入为玉环电台编写的合成拨弦、低鼓与持续音伴奏，调整声像和混响，形成八分钟的编曲。
+
+05　月色琴房　24:54
+Relaxing Piano Music — Kevin MacLeod (incompetech.com)，CC BY 4.0。
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500075
+使用整首钢琴曲，调整响度与首尾淡化。
+
+所有音轨已转为 MP3，另提取每秒 8 个频段强度样本，用于驱动动作。原作者未参与产品推广。
+CC0 1.0    https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 4.0    https://creativecommons.org/licenses/by/4.0/

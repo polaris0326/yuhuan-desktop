@@ -67,7 +67,7 @@ if ($Template) {
     $localTemplate = Join-Path $job 'template.exe'
     Copy-Item -LiteralPath $Template -Destination $localTemplate
     if ($RcEdit) {
-        $opts = @($localTemplate, '--set-icon', "$PSScriptRoot/安装工程/Yuhuan.ico",
+        $opts = @($localTemplate, '--set-icon', "$PSScriptRoot\安装工程\Yuhuan.ico",
             '--set-file-version', "$version.0", '--set-product-version', "$version.0",
             '--set-version-string','CompanyName','桌面玉环','--set-version-string','ProductName','桌面玉环',
             '--set-version-string','FileDescription','桌面玉环','--set-version-string','OriginalFilename','桌面玉环.exe')
@@ -90,8 +90,20 @@ $app = Join-Path $bundle '桌面玉环.exe'
 Start-YuhuanBuildStep 'export' $Godot @('--path',$project,'--export-release','Windows',$app)
 Copy-Item -LiteralPath "$project/native/YuhuanPulse.dll" -Destination $bundle -Force
 Copy-Item -LiteralPath "$PSScriptRoot/使用指南.txt","$PSScriptRoot/GODOT-LICENSES.txt" -Destination $bundle
+# 使用系统自带的 .NET Framework 4 编译器，更新组件不依赖 PowerShell 或开发工具。
+$csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+$metadata = Join-Path $job 'Version.cs'
+Set-Content -LiteralPath $metadata -Encoding utf8 -Value @"
+[assembly:System.Reflection.AssemblyTitle("桌面玉环更新")]
+[assembly:System.Reflection.AssemblyVersion("$version.0")]
+[assembly:System.Reflection.AssemblyFileVersion("$version.0")]
+"@
+Invoke-Checked $csc @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/warnaserror',
+    '/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll','/r:System.Web.Extensions.dll',
+    "/win32icon:$PSScriptRoot\安装工程\Yuhuan.ico","/out:$bundle\YuhuanUpdate.exe",$metadata,
+    "$PSScriptRoot\更新工程\Releases.cs","$PSScriptRoot\更新工程\Patch.cs","$PSScriptRoot\更新工程\Worker.cs")
 Start-YuhuanBuildStep 'check' $app @('--quit-after','100','--','--check-preview')
-$files = @('桌面玉环.exe','YuhuanPulse.dll','使用指南.txt','GODOT-LICENSES.txt')
+$files = @('桌面玉环.exe','YuhuanPulse.dll','YuhuanUpdate.exe','使用指南.txt','GODOT-LICENSES.txt')
 if (Compare-Object $files @(Get-ChildItem -LiteralPath $bundle -Force -Name)) { throw "便携包文件不符合预期，详见 $bundle" }
 $archive = Join-Path $job "Yuhuan-$version-x64-Portable.zip"
 [System.IO.Compression.ZipFile]::CreateFromDirectory($stage,$archive)

@@ -43,6 +43,7 @@ var hand_nap:=false
 var awake_for:=0.
 var next_nap:=0.
 var nap_age:=0.
+var long_rest:=false
 var light_nap:=false
 var wake_lag:=0.
 var idle_reset:=0.
@@ -132,12 +133,20 @@ func cancel() -> void:
 func release_action() -> void:
 	if thought!=QUIET:finishing=true
 
+func set_rest(longer:bool) -> void:
+	if longer!=long_rest:
+		awake_for=0.
+		idle_reset=0.
+		next_nap=dice.randf_range(16.,28.) if longer else dice.randf_range(100.,150.)
+	long_rest=longer
+
 func sleep_now(manual:bool,idle:bool) -> void:
 	cancel()
 	napping=true
 	hand_nap=manual
 	light_nap=not idle and not manual
 	nap_left=150. if manual else (dice.randf_range(28.,49.) if light_nap else dice.randf_range(49.,87.)*(1.45 if night else 1.))
+	if long_rest and not manual:nap_left=dice.randf_range(150.,260.)
 	nap_age=0.
 	wake_lag=0.
 
@@ -147,7 +156,7 @@ func rise() -> void:
 	nap_age=0.
 	awake_for=0.
 	idle_reset=70.
-	next_nap=dice.randf_range(245.,395.)*(.82 if night else 1.)
+	next_nap=dice.randf_range(38.,65.) if long_rest else dice.randf_range(245.,395.)*(.82 if night else 1.)
 	energy=minf(1.,energy+.27)
 	next_action=3.
 	next_game=maxf(next_game,10.)

@@ -16,7 +16,7 @@ SetFont "Microsoft YaHei UI" 9
 !include "nsDialogs.nsh"
 
 !define APP "桌面玉环"
-!define VERSION "0.9.7"
+!define VERSION "0.10.0"
 !define APPFILE "桌面玉环.exe"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YuhuanDesktop"
 !define MARK "桌面玉环 · 登录后陪伴 (Yuhuan.Desktop.03)"
@@ -25,7 +25,7 @@ SetFont "Microsoft YaHei UI" 9
  !define APPDIR ".."
 !endif
 !ifndef PACKAGE
- !define PACKAGE "..\..\桌面玉环-0.9.7-安装版.exe"
+ !define PACKAGE "..\..\桌面玉环-0.10.0-安装版.exe"
 !endif
 Name "${APP} ${VERSION}"
 OutFile "${PACKAGE}"
@@ -34,11 +34,11 @@ InstallDirRegKey HKCU "${REGKEY}" "InstallLocation"
 BrandingText "桌面玉环   ·   Windows x64"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-VIProductVersion "0.9.7.0"
+VIProductVersion "0.10.0.0"
 VIAddVersionKey /LANG=2052 "ProductName" "桌面玉环"
 VIAddVersionKey /LANG=2052 "FileDescription" "桌面玉环安装程序"
-VIAddVersionKey /LANG=2052 "ProductVersion" "0.9.7"
-VIAddVersionKey /LANG=2052 "FileVersion" "0.9.7.0"
+VIAddVersionKey /LANG=2052 "ProductVersion" "0.10.0"
+VIAddVersionKey /LANG=2052 "FileVersion" "0.10.0.0"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "桌面玉环"
 !define MUI_ICON "Yuhuan.ico"
 !define MUI_UNICON "Yuhuan.ico"
@@ -77,6 +77,7 @@ Var LinkTarget
 Var LinkComment
 Var InstallProblem
 Var Scratch
+Var StageOnly
 
 ; 仅识别指向本次安装的自有快捷方式。其他目录下的便携版不受卸载影响。
 !macro Util PREFIX
@@ -137,6 +138,16 @@ Function .onInit
   ${EndIf}
   SetShellVarContext current
   SetRegView 64
+  StrCpy $StageOnly 0
+  ${If} ${Silent}
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} "$0" "/YUHUANSTAGE" $1
+    ${IfNot} ${Errors}
+      StrCpy $StageOnly 1
+      Return
+    ${EndIf}
+  ${EndIf}
   ReadRegStr $ExistingPath HKCU "${REGKEY}" "InstallLocation"
   StrCpy $DesktopFlag 1
   StrCpy $StartupFlag 0
@@ -204,6 +215,7 @@ Function ValidateFolder
   ${ElseIf} $ExistingPath == ""
     ${If} ${FileExists} "$INSTDIR\${APPFILE}"
     ${OrIf} ${FileExists} "$INSTDIR\YuhuanPulse.dll"
+    ${OrIf} ${FileExists} "$INSTDIR\YuhuanUpdate.exe"
     ${OrIf} ${FileExists} "$INSTDIR\卸载玉环.exe"
     ${OrIf} ${FileExists} "$INSTDIR\使用指南.txt"
     ${OrIf} ${FileExists} "$INSTDIR\GODOT-LICENSES.txt"
@@ -266,6 +278,7 @@ Function ClearScratch
     SetOutPath "$INSTDIR"
     Delete "$Scratch\${APPFILE}"
     Delete "$Scratch\YuhuanPulse.dll"
+    Delete "$Scratch\YuhuanUpdate.exe"
     Delete "$Scratch\使用指南.txt"
     Delete "$Scratch\GODOT-LICENSES.txt"
     Delete "$Scratch\卸载玉环.exe"
@@ -275,6 +288,45 @@ Function ClearScratch
 FunctionEnd
 
 Section "桌面玉环"
+  ${If} $StageOnly == 1
+    ; 仅在更新组件预先建立的空 pending 目录解包，绝不修改系统登记和快捷方式。
+    ${GetFileName} "$INSTDIR" $0
+    ${GetParent} "$INSTDIR" $1
+    ${GetFileName} "$1" $2
+    StrCpy $2 "$2" 8
+    ${If} $0 != "pending"
+    ${OrIf} $2 != ".yuhuan-"
+    ${OrIfNot} ${FileExists} "$INSTDIR\."
+      SetErrorLevel 16
+      Abort
+    ${EndIf}
+    ClearErrors
+    FindFirst $0 $1 "$INSTDIR\*.*"
+    IfErrors write_error
+stage_check:
+    ${If} $1 != "."
+    ${AndIf} $1 != ".."
+      FindClose $0
+      SetErrorLevel 17
+      Abort
+    ${EndIf}
+    FindNext $0 $1
+    IfErrors stage_empty stage_check
+stage_empty:
+    FindClose $0
+    StrCpy $Scratch "$INSTDIR"
+    Goto extract_payload
+  ${EndIf}
+  ; 升级助手未提供正确参数时，禁止误入普通安装流程。
+  ${GetFileName} "$INSTDIR" $0
+  ${GetParent} "$INSTDIR" $1
+  ${GetFileName} "$1" $2
+  StrCpy $2 "$2" 8
+  ${If} $0 == "pending"
+  ${AndIf} $2 == ".yuhuan-"
+    SetErrorLevel 18
+    Abort
+  ${EndIf}
   Call ValidateFolder
   Call CheckRunning
   ClearErrors
@@ -287,8 +339,11 @@ Section "桌面玉环"
   SetOutPath "$9"
   IfErrors write_error
   StrCpy $Scratch "$9"
+extract_payload:
+  SetOutPath "$Scratch"
   SetOverwrite on
   ClearErrors
+  File "${APPDIR}\YuhuanUpdate.exe"
   File "${APPDIR}\桌面玉环.exe"
   File "${APPDIR}\YuhuanPulse.dll"
   File "${APPDIR}\GODOT-LICENSES.txt"
@@ -296,9 +351,14 @@ Section "桌面玉环"
   IfErrors write_error
   WriteUninstaller "$Scratch\卸载玉环.exe"
   IfErrors write_error
+  ${If} $StageOnly == 1
+    SetErrorLevel 0
+    Goto finished
+  ${EndIf}
   SetOutPath "$INSTDIR"
   !insertmacro Publish "${APPFILE}"
   !insertmacro Publish "YuhuanPulse.dll"
+  !insertmacro Publish "YuhuanUpdate.exe"
   !insertmacro Publish "GODOT-LICENSES.txt"
   !insertmacro Publish "使用指南.txt"
   !insertmacro Publish "卸载玉环.exe"
@@ -373,6 +433,7 @@ remove_main:
   Goto remove_main
 removed_main:
   Delete "$INSTDIR\YuhuanPulse.dll"
+  Delete "$INSTDIR\YuhuanUpdate.exe"
   Delete "$INSTDIR\GODOT-LICENSES.txt"
   Delete "$INSTDIR\使用指南.txt"
   IfErrors still_in_use

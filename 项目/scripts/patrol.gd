@@ -1,16 +1,20 @@
 extends RefCounted
 
-# 只移动玉环自己的小窗口。坐标为可用工作区中的窗口左上角，包含负坐标副屏。
+# 巡航只移动宠物自己的小窗口。位移、步相和落点都以工作区内的足底坐标为准。
+const Walk=preload("res://scripts/walk_rig.gd")
 var coat:=preload("res://scripts/motion.gd").new()
+var body:=Walk.new()
+var front:=preload("res://scripts/turn_pose.gd").new()
+var turn_phase:=0.
 const WAIT:=0
 const RUN:=1
 const PREP:=2
 const FLY:=3
 const LAND:=4
 const TURN:=5
-const ROWS:=[.62,.21,.02,.37,.76,.96,.46,.1,.83]
-const CANVAS:=Vector2(304,210)
-const FEET:=Vector2(152,145)
+const ROWS:=[.66,.38,.12,.04,.32,.65,.92,.53,.22,.82]
+const CANVAS:=Vector2(318,228)
+const FEET:=Vector2(159,163)
 var active:=false
 var rng:=RandomNumberGenerator.new()
 var home:=Vector2i.ZERO
@@ -24,22 +28,33 @@ var phase:=WAIT
 var row:=0
 var time:=0.
 var age:=0.
-var span:=0.
+var span:=1.
 var peak:=0.
-var pace:=0.
 var stride:=0.
 var factor:=1.
 var runs:=0
 var jumps:=0
-var outlines:Dictionary={}
 var last_hit:=-1
-var startle:=false
-var last_show:=[0,0]
-var trick:=0
 var scaled:=Vector2i.ZERO
+var rate:=1
+var steps_left:=0
+var turn_from:=1.
+var to_jump:=false
+var edge:=.0
+var drive:=.0
+var pitch:=.0
+var coil:=.0
+var airborne:=.0
+var turn:=.0
+var glance:=.0
+var sway:=.0
+var apex:=.5
+var walk_unit:=60.
+var previous_frame:=-1.
 
-func start(bounds:Rect2i,origin:Vector2i,zoom:float,look:=3) -> void:
+func start(bounds:Rect2i,origin:Vector2i,zoom:float,look:=3,tempo:=1) -> void:
 	wear(look)
+	rate=clampi(tempo,0,2)
 	active=true
 	factor=minf(zoom,minf((bounds.size.x*.78)/CANVAS.x,(bounds.size.y*.78)/CANVAS.y))
 	scaled=Vector2i((CANVAS*factor).ceil())
@@ -50,14 +65,24 @@ func start(bounds:Rect2i,origin:Vector2i,zoom:float,look:=3) -> void:
 	face=-1. if pos.x>room.x*.5 else 1.
 	jumps=0
 	runs=0
+	stride=0.
 	row=rng.randi_range(0,ROWS.size()-1)
 	phase=WAIT
 	age=0.
 	time=0.
-	startle=false
-	last_show=[0,0]
-	span=.57
+	steps_left=2
+	span=1.12
+	drive=0.
+	coil=0.
+	turn=0.
+	turn_phase=0.
+	airborne=0.
+	pitch=0.
+	glance=0.
+	sway=0.
+	to_jump=false
 	last_hit=-1
+	previous_frame=-1.
 
 func anchor() -> Vector2i:
 	return Vector2i((FEET*factor).round())
@@ -65,157 +90,162 @@ func anchor() -> Vector2i:
 func corner() -> Vector2i:
 	return work.position+Vector2i(pos.round()).clamp(Vector2i.ZERO,work.size-scaled)
 
-func _run() -> void:
-	phase=RUN
+func _enter(next:int,seconds:float) -> void:
+	phase=next
 	age=0.
+	span=seconds
+
+func _rest() -> void:
+	drive=0.
+	coil=0.
+	pitch=0.
+	airborne=0.
+	sway=0.
+	glance=rng.randf_range(-1.,1.)
+	_enter(WAIT,rng.randf_range(4.2,8.8)*[1.65,1.,.72][rate])
+
+func _ahead() -> float:
+	return room.x-pos.x if face>0 else pos.x
+
+func _depart() -> void:
+	to_jump=steps_left<=0
+	# 先看向下一处落脚点。只在当前方向放不下一个小行程时折返。
+	var need:=minf(room.x*.44,(280. if to_jump else 175.)*factor)
+	if _ahead()<need:
+		turn_from=face
+		_enter(TURN,[2.42,2.18,1.92][rate])
+	else:_move()
+
+func _move() -> void:
+	turn=0.
+	turn_phase=0.
+	if to_jump:
+		_jump()
+		return
 	runs+=1
+	steps_left-=1
 	source=pos
-	if pos.x<room.x*.36:face=1.
-	elif pos.x>room.x*.64:face=-1.
-	elif rng.randf()<.43:face=-face
-	var edge:=room.x if face>0 else 0.
-	target=Vector2(lerpf(pos.x,edge,rng.randf_range(.64,.985)),pos.y)
-	if runs%4==1:target.x=edge
-	pace=clampf(rng.randf_range(509.,689.)*sqrt(factor),room.x*.24,room.x*1.16)
-	span=maxf(.83,absf(source.x-target.x)/maxf(1.,pace)+.43)
-	stride=0.
+	# 每个身体尺寸都有独立的步长。缩小窗口或切换到宽屏不再加快迈腿频率。
+	walk_unit=body.unit
+	var hz:float=rng.randf_range(1.28,1.53)*[.80,1.,1.14][rate]
+	var v:=walk_unit*factor*hz
+	var distance:=minf(_ahead(),v*rng.randf_range(3.3,6.2))
+	if _ahead()-distance<82.*factor:distance=_ahead()
+	target=source+Vector2(face*distance,0.)
+	var duration:=distance/maxf(1.,v)
+	edge=minf(.64,duration*.48)
+	_enter(RUN,maxf(.8,duration+edge))
+	edge/=span
 
 func _jump() -> void:
-	phase=PREP
 	jumps+=1
-	age=0.
-	span=.235
+	steps_left=rng.randi_range(2,3)
 	source=pos
-	face=1. if pos.x<room.x*.5 else -1.
 	var y:float=room.y*ROWS[row]
-	if absf(y-source.y)<room.y*.16:
+	if absf(y-source.y)<room.y*.1:
 		row=(row+1)%ROWS.size()
 		y=room.y*ROWS[row]
 	row=(row+1)%ROWS.size()
-	# 每次只登一段高度，落下可以跨过多层。
-	target=Vector2(clampf(source.x+face*minf(room.x*.74,rng.randf_range(325.,580.)*sqrt(factor)),0.,room.x),maxf(y,source.y-408.*sqrt(factor)))
-	peak=minf(minf(source.y,target.y),rng.randf_range(48.,108.)*sqrt(factor))
-	peak=maxf(0.,source.y-target.y)+peak
+	target=source+Vector2(face*minf(_ahead(),rng.randf_range(255.,425.)*sqrt(factor)),0.)
+	target.y=clampf(y,maxf(0.,source.y-285.*sqrt(factor)),minf(room.y,source.y+335.*sqrt(factor)))
+	peak=maxf(0.,source.y-target.y)+minf(minf(source.y,target.y),rng.randf_range(45.,91.)*sqrt(factor))
+	_enter(PREP,.62)
 
 func tick(dt:float,bank=null) -> void:
-	time+=dt
-	age+=dt
-	var u:=minf(1.,age/span)
+	# 保留跨越落地和转身边界的帧余量，避免低帧率直接漏掉收步。
+	var left:=dt
+	while left>.000001:
+		var part:=minf(left,maxf(0.,span-age))
+		left-=part
+		time+=part
+		age+=part
+		var u:=clampf(age/span,0.,1.)
+		_sample(u,bank)
+		if age<span-.000001:break
+		match phase:
+			WAIT:_depart()
+			TURN:
+				face=-turn_from
+				_move()
+			RUN:
+				pos=target
+				_rest()
+			PREP:
+				var up:=sqrt(peak)
+				var down:=sqrt(maxf(0.,peak+target.y-source.y))
+				apex=up/maxf(.001,up+down)
+				_enter(FLY,maxf(.76,(up+down)*sqrt(2./(1450.*sqrt(factor)))))
+				if bank:bank.play("leap",-16.)
+			FLY:
+				pos=target
+				_enter(LAND,.64)
+				if bank:bank.play("land",-17.)
+			LAND:_rest()
+
+# 对缓入缓出的速度曲线积分。慢速起步、均速落爪、最后半步逐渐收回。
+func _sample(u:float,bank) -> void:
 	match phase:
-		WAIT:
-			if u>=1.:_run()
+		WAIT:sway=glance*sin(PI*u)*sin(PI*u)
 		RUN:
-			var last:=pos.x
-			# 缓起、匀速、收步。前后各自只占一小段，长距离保留连贯的跑动。
-			var edge:=minf(.32,.32/span)
+			var a:=minf(u,1.-u)
 			var t:=u-edge*.5
-			if u<edge:t=u*u/(2.*edge)
-			elif u>1.-edge:t=1.-edge-(1.-u)*(1.-u)/(2.*edge)
-			t/=1.-edge
-			pos=source.lerp(target,t)
+			if a<edge:
+				var k:=a/edge
+				var ramp:=edge*k*k*k*(1.-k*.5)
+				t=ramp if u<.5 else 1.-edge-ramp
+			var last:=pos.x
+			pos=source.lerp(target,clampf(t/(1.-edge),0.,1.))
 			var prev:=floori(stride)
-			stride+=absf(pos.x-last)/(211.*factor)
-			if bank and floori(stride)!=prev and floori(stride)%3==0:bank.play("step",-15.)
-			if u>=1.:
-				phase=TURN
-				startle=(pos.x<room.x*.5)!=(face>0)
-				age=0.
-				span=.41 if startle else .25
+			stride+=absf(pos.x-last)/(walk_unit*factor)
+			drive=smoothstep(0.,edge,a)
+			if bank and rate==2 and drive>.8 and floori(stride)!=prev and floori(stride)%5==0:bank.play("step",-23.)
 		TURN:
-			if u>=1.:_jump()
-		PREP:
-			if u>=1.:
-				phase=FLY
-				age=0.
-				var g:=2040.*sqrt(factor)
-				span=maxf(.43,sqrt(2.*peak/g)+sqrt(2.*maxf(0.,peak+target.y-source.y)/g))
-				if bank:bank.play("leap",-12.)
+			turn_phase=u
+			turn=smoothstep(.035,.455,minf(u,1.-u))
+			face=turn_from if u<.5 else -turn_from
+		PREP:coil=smoothstep(.0,.68,u)*(1.-smoothstep(.68,1.,u))
 		FLY:
-			# 顶点两侧由同一重力决定。贴近顶部时降低腾空幅度。
-			var up:=sqrt(peak)
-			var down:=sqrt(maxf(0.,peak+target.y-source.y))
-			var dy:=lerpf(-up,down,u)
+			var dy:=lerpf(-sqrt(peak),sqrt(maxf(.0,peak+target.y-source.y)),u)
 			pos.x=lerpf(source.x,target.x,u)
 			pos.y=clampf(source.y+dy*dy-peak,0.,room.y)
-			if u>=1.:
-				pos=target
-				age=0.
-				phase=LAND
-				span=.206
-				if bank:bank.play("land",-14.)
-		LAND:
-			if u>=1.:
-				phase=WAIT
-				age=0.
-				var side:=int(face<0)
-				last_show[side]=(last_show[side]+1)%4
-				trick=last_show[side]
-				span=rng.randf_range(.86,2.02)
+			airborne=sin(PI*u)
+			pitch=airborne*clampf(1.16*(apex-u),-.34,.34)
+		LAND:coil=.77*smoothstep(0.,.22,u)*(1.-smoothstep(.22,1.,u))
 
+# 用于轮廓刷新与采样验收，永远不以离散帧替换画稿。
 func frame() -> int:
-	var u:=age/maxf(span,.01)
-	match phase:
-		RUN:
-			if age<.115:return 13
-			if age<.226:return 15
-			if span-age<.09:return 14
-			if span-age<.185:return 13
-			return coat.gait(stride)
-		TURN:
-			if startle and u>.21:return 19
-			return 10
-		FLY:
-			var up:=sqrt(peak)
-			return coat.flight(age,span*up/maxf(.01,up+sqrt(maxf(0.,peak+target.y-source.y))),span)
-		PREP:return 20 if u<.49 else 9
-		LAND:return 11 if u<.58 else 14
-		WAIT:
-			if jumps>0 and u>.18 and u<.74:
-				match trick:
-					0:return 20
-					1:return 21 if u>.30 and u<.58 else 13
-					2:return 19
-					3:return 14
-	return 10
+	if phase==RUN:return floori(fposmod(stride,1.)*8.)
+	if phase==FLY:return 8+mini(4,floori(age/span*5.))
+	if phase==PREP:return 13
+	if phase==LAND:return 14
+	if phase==TURN:return 15
+	return 16
 
 func wear(id:int) -> void:
 	if coat.style==id:return
 	coat.bind_skin(id)
-	outlines.clear()
+	body.bind(coat)
+	front.bind(id)
 	last_hit=-1
+	previous_frame=-1.
 
-func texture(id:int) -> Texture2D:return coat.texture(id)
-func rect(id:int) -> Rect2:return coat.rect(id)
-func pivot(id:int) -> Vector2:return coat.pivot(id)
-func magnify(id:int) -> float:return coat.zoom(id)*1.036
-
-func lift() -> float:
-	return coat.foot_lift(frame(),age,span)*1.036 if phase==FLY else 0.
+func _pose() -> void:
+	if previous_frame==time:return
+	body.pose(time,stride,drive,turn,coil,airborne,pitch,sway,turn_phase)
+	previous_frame=time
 
 func draw(c:CanvasItem) -> void:
-	var id:=frame()
-	var size:=magnify(id)*factor
-	var tilt:=.012*sin(3.*time) if id in [10,13,19,21] else 0.
-	if phase==FLY:tilt=coat.pitch(id,age/span,face)
-	elif phase==RUN:tilt=.019*sin(stride*TAU-.6)*face
-	var settle:=.037*sin(PI*clampf(age/span,0.,1.)) if phase in [PREP,LAND] else 0.
-	if phase==RUN:settle=.022*sin(stride*TAU*2.-.4)
-	if phase==WAIT and id==21:settle=.015*sin(time*14.)
-	c.draw_set_transform((FEET-Vector2(0,lift()))*factor,tilt,Vector2(-face*size,size*(1.-settle+(.011*sin(4.*time) if id==10 else 0.))))
-	coat.paint(c,id)
+	_pose()
+	c.draw_set_transform(FEET*factor,0.,Vector2(-face,1.)*factor)
+	if turn<.822:body.draw(c)
 	c.draw_set_transform(Vector2.ZERO)
+	if turn>.18:front.draw(c,FEET*factor,factor,turn,face,turn_phase)
 
-# 布局、点击与绘制共用同一姿势的足底坐标。
+func outline_key() -> int:
+	var code:=frame()*2+int(face<0)+128*roundi(pitch*15.)+4096*roundi(turn*10.)
+	# 休息时尾巴也会摆动。每 125 毫秒更新轮廓即可覆盖旧点到新点的位移。
+	return code+65536*(int(time*8.)%4)
+
 func hit() -> PackedVector2Array:
-	var id:=frame()
-	if not outlines.has(id):
-		var hull:=PackedVector2Array()
-		for v in coat.edge(id):hull.append(coat.outline_point(id,v)*magnify(id))
-		outlines[id]=hull
-	var pts:=PackedVector2Array()
-	var floor_pt:=FEET-Vector2(0,lift())
-	for corner_pt in outlines[id]:
-		for v in [Vector2(-17,-14),Vector2(-17,15),Vector2(17,15),Vector2(17,-14)]:
-			pts.append((floor_pt+Vector2(-face*corner_pt.x,corner_pt.y)+v)*factor)
-	return Geometry2D.convex_hull(pts)
-
+	_pose()
+	return body.hull(FEET,factor,face)

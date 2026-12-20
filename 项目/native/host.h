@@ -64,6 +64,7 @@ static LRESULT CALLBACK tray_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp){
     }
     if(msg==WM_INPUT && listening)count_beat((HRAWINPUT)lp);
     if(msg==TRAY_CB){
+        if(lp==NIN_BALLOONUSERCLICK)enqueue(127);
         if(lp==WM_LBUTTONUP)enqueue(61);
         if(lp==WM_RBUTTONUP)show_menu();
         return 0;
@@ -178,6 +179,15 @@ static int64_t desktop(int64_t op,int64_t arg){
             }
             break;
         case 18: return isolated ? 0 : shortcut(0,0);
+        case 20:{
+            if(isolated || !host || !icon_added)return 0;
+            NOTIFYICONDATAW n={0};
+            n.cbSize=sizeof(n);n.hWnd=host;n.uID=1;n.uFlags=NIF_INFO;
+            n.dwInfoFlags=NIIF_INFO|NIIF_NOSOUND|NIIF_RESPECT_QUIET_TIME;
+            StringCchCopyW(n.szInfoTitle,COUNT(n.szInfoTitle),L"桌面玉环有新版本");
+            StringCchCopyW(n.szInfo,COUNT(n.szInfo),L"点这里看看更新内容。由你决定何时下载。");
+            return Shell_NotifyIconW(NIM_MODIFY,&n);
+        }
         case 19:
             if (!isolated) toggle_startup();
             return isolated ? 0 : autostart_choice;

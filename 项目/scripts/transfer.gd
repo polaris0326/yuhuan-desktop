@@ -1,8 +1,10 @@
 extends RefCounted
 
-# 只交换固定的布尔值和整数。不反序列化 Variant、资源、文件路径或系统启动项。
+# 只接受白名单数值、开关与短模式名，不从文件解析资源、路径或启动项。
+const Modes=preload("res://scripts/modes.gd")
 const KIND:="Yuhuan.Preferences"
-const REV:=1
+const REV:=3
+const MUSIC:={"selected":4,"level":100,"order":2,"dance":-1}
 const MAX_BYTES:=32768
 const LIMITS:={
 	"pet":{"look":4,"size":6,"volume":3,"fps":2,"rate":2,"room_view":5,"plays":2147483647,
@@ -39,10 +41,14 @@ static func capture(cfg:ConfigFile,anchor:Vector2i) -> Dictionary:
 		for key in LIMITS[section]:
 			data[section][key]=cfg.get_value(section,key)
 	data.screen=_relative(anchor)
+	if cfg.has_section_key("modes","library"):data.modes=cfg.get_value("modes","library").duplicate(true)
+	if data.has("modes") and cfg.has_section_key("radio","selected"):
+		data.radio={}
+		for k in MUSIC:data.radio[k]=cfg.get_value("radio",k)
 	return data
 
 static func payload(data:Dictionary) -> String:
-	return JSON.stringify({"format":KIND,"version":REV,"preferences":data,
+	return JSON.stringify({"format":KIND,"version":REV if data.has("radio") else (2 if data.has("modes") else 1),"preferences":data,
 		"checksum":JSON.stringify(data,"",true).sha256_text()},"  ",true)+"\n"
 
 static func _whole(v:Variant,top:int) -> bool:
@@ -51,11 +57,11 @@ static func _whole(v:Variant,top:int) -> bool:
 func validate(doc:Variant) -> Dictionary:
 	message="文件格式不符，原设置已保留"
 	if not doc is Dictionary or doc.get("format")!=KIND:return {}
-	if not _whole(doc.get("version"),REV) or doc.version!=REV:
+	if not _whole(doc.get("version"),REV) or doc.version<1:
 		message="设置版本不兼容，原设置已保留"
 		return {}
 	var data:Variant=doc.get("preferences")
-	if not data is Dictionary or data.size()!=LIMITS.size():return {}
+	if not data is Dictionary or data.size()!=LIMITS.size()+int(doc.version>=2)+int(doc.version>=3):return {}
 	for section in LIMITS:
 		var part:Variant=data.get(section)
 		if not part is Dictionary or part.size()!=LIMITS[section].size():return {}
@@ -65,6 +71,21 @@ func validate(doc:Variant) -> Dictionary:
 			if hi<0:
 				if not val is bool:return {}
 			elif _whole(val,hi):part[key]=int(val)
+			else:return {}
+	if doc.version>=2:
+		if not Modes.valid(data.get("modes")):return {}
+		# 活动模式与主配置必须一致，避免导入时套用另一个配置。
+		var values:Dictionary=data.modes.slots[data.modes.active].values
+		for section in Modes.LIMITS:
+			for key in Modes.LIMITS[section]:
+				if LIMITS[section].has(key) and values[section][key]!=data[section][key]:return {}
+	if doc.version>=3:
+		var music:Variant=data.get("radio")
+		if not music is Dictionary or music.size()!=MUSIC.size():return {}
+		for key in MUSIC:
+			if MUSIC[key]<0:
+				if not music.get(key) is bool:return {}
+			elif _whole(music.get(key),MUSIC[key]):music[key]=int(music[key])
 			else:return {}
 	if doc.get("checksum")!=JSON.stringify(data,"",true).sha256_text():
 		message="文件已损坏，原设置已保留"
@@ -91,7 +112,10 @@ static func unpack(data:Dictionary) -> ConfigFile:
 	for section in LIMITS:
 		if section=="screen":continue
 		for key in LIMITS[section]:cfg.set_value(section,key,data[section][key])
+	if data.has("radio"):
+		for key in MUSIC:cfg.set_value("radio",key,data.radio[key])
 	cfg.set_value("pet","place",_anchor(data.screen))
+	if data.has("modes"):cfg.set_value("modes","library",data.modes.duplicate(true))
 	return cfg
 
 # 先写同目录临时文件并验证内容，失败时保留原文件。
