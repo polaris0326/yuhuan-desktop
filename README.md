@@ -1,6 +1,6 @@
 # 你好，我是玉环
 
-![玉环四爪着地，抬头望向「你好，我是玉环」](design/0.9.7/你好，我是玉环.jpg)
+![玉环四爪着地，抬头望向「你好，我是玉环」](design/0.10.2/你好，我是玉环.jpg)
 
 听说，你的桌面上还缺一只猫。
 
@@ -20,7 +20,7 @@
 
 **明天，也给我留着这个位置吧。**
 
-[下载 Windows 安装版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Setup.exe)　·　[便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Portable.zip)　·　[看 48 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.mp4)　·　[演示文稿（含短片）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.pptx)
+[下载 Windows 安装版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Setup.exe)　·　[便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Portable.zip)　·　[看 60 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.mp4)　·　[9 页 PPT（第 2 页内嵌短片）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.pptx)
 
 ## 初次见面，先摸摸头吧
 
@@ -32,7 +32,15 @@
 
 **去猫屋玩**　长按我，选「小鼠」。你跑，我追。在星环观测站跳高些，落地前先看看我在哪儿。
 
-![跟敲、摸头、独自玩球、换外观、追逐和入睡](design/0.9.7/短片分镜.jpg)
+## 这一分钟，借你的桌面散个步
+
+有时，我会跑出好远。有时，才走两步，就想回头看看你。<br>
+你忙的话，选「专心工作」，我把脚步放轻。<br>
+等你歇下来，打开玉环电台。先听一会儿雨，再听我弹一首。
+
+[![0.10.2 短片分镜，展示三档巡航、陪伴模式和电台里的听雨、打碟与弹琴](design/0.10.2/短片分镜.jpg)](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.mp4)
+
+[看 60 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.mp4)　·　[预览 9 页文稿](design/0.10.2/文稿预览.jpg)　·　[分镜与放映说明](design/0.10.2/演示与放映.md)
 
 ## 桌面玉环 0.10.2
 
@@ -62,13 +70,13 @@
   <img src="菜单/软件更新.png" width="31%" alt="软件更新显示当前版本、软件类型和自动检查开关">
 </p>
 
-适用于 Windows 64 位。安装版可自选安装位置、桌面快捷方式和开机启动。便携版请完整解压，保留同目录的全部文件，再运行「桌面玉环.exe」。两种版本共用个人设置，均未签名。短片与演示文稿录自 0.9.7，菜单以本页截图为准。
+适用于 Windows 64 位。安装版可自选安装位置、桌面快捷方式和开机启动。便携版请完整解压，保留同目录的全部文件，再运行「桌面玉环.exe」。两种版本共用个人设置，均未签名。
 
-[发行说明](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.10.2)　·　[使用说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/使用说明.md)　·　[SHA-256 校验值](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/SHA256SUMS.txt)
+[发行说明](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.10.2)　·　[使用说明](使用说明.md)　·　[SHA-256 校验值](SHA256SUMS.txt)
 
 [陪伴模式](菜单/陪伴模式.png)　·　[电台曲目与授权](design/0.9.9/电台音频来源.txt)
 
-[口型对照](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/0.9.7/口型对照.png)　·　[放映说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/0.9.7/演示与验收.md)
+[口型对照](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/0.9.7/口型对照.png)　·　[放映说明](design/0.10.2/演示与放映.md)
 
 ## 开发
 
