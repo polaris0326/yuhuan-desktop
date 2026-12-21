@@ -20,7 +20,7 @@
 
 **明天，也给我留着这个位置吧。**
 
-[下载 Windows 安装版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.0/Yuhuan-0.10.0-x64-Setup.exe)　·　[便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.0/Yuhuan-0.10.0-x64-Portable.zip)　·　[看 48 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.0/Yuhuan-Demo.mp4)　·　[演示文稿（含短片）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.0/Yuhuan-Demo.pptx)
+[下载 Windows 安装版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Setup.exe)　·　[便携版](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-0.10.2-x64-Portable.zip)　·　[看 48 秒短片](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.mp4)　·　[演示文稿（含短片）](https://github.com/polaris0326/yuhuan-desktop/releases/download/v0.10.2/Yuhuan-Demo.pptx)
 
 ## 初次见面，先摸摸头吧
 
@@ -34,18 +34,24 @@
 
 ![跟敲、摸头、独自玩球、换外观、追逐和入睡](design/0.9.7/短片分镜.jpg)
 
-## 桌面玉环 0.10.0
+## 桌面玉环 0.10.2
 
-**从 0.9.x 升级**　先右击托盘猫脸，选择「退出玉环」。安装版在原目录安装，便携版请完整解压到新文件夹。升级这一次后，两个版本都可以在 **桌面设置 → 软件更新** 查看新版本。
+**桌面巡航有了三档节奏。** 右击玉环，点「桌面巡航」。再从「陪伴模式 → 调整习惯」里选「安静些」「日常」或「活泼些」。安静时，玉环会低头嗅嗅，坐下来歇一会儿。活泼时，可能刚走两步，就伏低身子追了出去。
 
-右击玉环或托盘猫脸，就能打开菜单。
+![五套外观的循迹慢走、轻快小跑、抬爪听声、伸懒腰、向前低扑和小坐](design/0.10.2/五套外观-巡航动作.png)
+
+**从 0.10.0 升级**　右击玉环或托盘猫脸，打开 **桌面设置 → 软件更新 → 检查更新**，再选「更新并重启」。安装版和便携版都会保留原有设置。
+
+**从 0.9.x 升级**　先右击托盘猫脸，选择「退出玉环」。安装版在原目录安装，便携版请完整解压到新文件夹。
+
+## 常用操作
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 给玉环挪个位置 | 拖动猫身，右击可以换外观、调大小。 |
 | 听一阵雨 | 点名字旁的「听歌」。五段离线音频共约 76 分钟，听到舞曲时玉环还会打碟。[看看五套听歌动作](菜单/听歌动作.png) |
 | 安静一会儿 | 在「陪伴模式」里选「专心工作」。四种预设都能调整，也能另存最多 12 个自定义模式。 |
-| 在桌上走一圈 | 打开「桌面巡航」。玉环会停下来嗅一嗅，折返前回头看看你。默认关闭。 |
+| 在桌上走一圈 | 「桌面巡航」默认关闭。点「结束巡航」回到出发处，轻点猫身就地停下。[调整巡航节奏](菜单/陪伴习惯.png) |
 | 去猫屋追逐 | 方向键移动，空格让小鼠跳跃、小鸟扑翼。玩逗猫绳时移动鼠标。Tab 换场景，F1 至 F5 换外观。 |
 | 隐藏或唤回 | Ctrl + Alt + H。全屏时默认自动隐藏。Ctrl + Alt + Y 开关额外互动手势。 |
 | 迁移或检查更新 | 在「桌面设置」里导出、导入个人设置，或打开「软件更新」。默认每天检查一次，选「更新并重启」才下载。 |
@@ -58,14 +64,14 @@
 
 适用于 Windows 64 位。安装版可自选安装位置、桌面快捷方式和开机启动。便携版请完整解压，保留同目录的全部文件，再运行「桌面玉环.exe」。两种版本共用个人设置，均未签名。短片与演示文稿录自 0.9.7，菜单以本页截图为准。
 
-[发行说明](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.10.0)　·　[使用说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/使用说明.md)　·　[SHA-256 校验值](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/SHA256SUMS.txt)
+[发行说明](https://github.com/polaris0326/yuhuan-desktop/releases/tag/v0.10.2)　·　[使用说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/使用说明.md)　·　[SHA-256 校验值](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/SHA256SUMS.txt)
 
 [陪伴模式](菜单/陪伴模式.png)　·　[电台曲目与授权](design/0.9.9/电台音频来源.txt)
 
-[口型对照](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/design/0.9.7/口型对照.png)　·　[放映说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/design/0.9.7/演示与验收.md)
+[口型对照](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/0.9.7/口型对照.png)　·　[放映说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/0.9.7/演示与验收.md)
 
 ## 开发
 
 用 Godot 4.7 打开项目。构建说明中列出了原生扩展、安装包、便携包和自检步骤。更新助手的测试和发布流程见[更新工程](更新工程/发行说明.md)。
 
-[Godot 项目](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/项目/project.godot)　·　[构建说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/安装工程/构建说明.md)　·　[场景设计](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/design/关卡与动作.md)　·　[许可与第三方声明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.0/GODOT-LICENSES.txt)
+[Godot 项目](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/项目/project.godot)　·　[构建说明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/安装工程/构建说明.md)　·　[场景设计](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/design/关卡与动作.md)　·　[许可与第三方声明](https://github.com/polaris0326/yuhuan-desktop/blob/v0.10.2/GODOT-LICENSES.txt)
