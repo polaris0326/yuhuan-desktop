@@ -8,6 +8,7 @@ const Views=preload("res://scripts/views.gd")
 var views:=Views.new()
 signal look_changed(id:int)
 const Faces=preload("res://scripts/faces.gd")
+var actor:=preload("res://scripts/chase_pose.gd").new()
 var coat:=preload("res://scripts/motion.gd").new()
 const PROPS=preload("res://assets/loft/play.png")
 const SMALL:=[
@@ -46,6 +47,7 @@ func _init() -> void:
 func wear(id:int) -> void:
 	if id==coat.style:return
 	coat.bind_skin(id)
+	actor.dress(coat)
 	queue_redraw()
 
 func _select_skin(index:int) -> void:
@@ -71,6 +73,7 @@ func change(id:int) -> void:
 	sfx.quiet()
 	buttons.clear()
 	a.reset(id)
+	actor.last_time=-1.
 	accumulator=0.
 	hover=-1
 	show_start=false
@@ -281,13 +284,7 @@ func _cat() -> void:
 	var shadow:=1.-smoothstep(0.,359.,floor_y-p.y)
 	_ellipse(Vector2(p.x,floor_y+3),Vector2(67,8),Color(.23,.112,.035,.29*shadow))
 	_ellipse(Vector2(p.x,floor_y+2),Vector2(45,4),Color(.19,.11,.045,.22*shadow))
-	var id:=pose_id()
-	if a.air():p.y-=coat.foot_lift(id,a.leap_time,a.duration)
-	if id==12:p.y+=1.25*sin(a.clock*4.4)
-	var tilt:=.011*sin(a.clock*2.) if id in [10,19,21] else 0.
-	if a.air():tilt=coat.pitch(id,a.leap_time/a.duration,a.face)
-	elif absf(a.speed)>155:tilt=.018*sin(a.stride*TAU-.6)*a.face
-	_pose(id,p,a.face,tilt)
+	actor.render(self,a,p,sfx.expression())
 	if not a.started:
 		for j in 3:
 			var x:=p.x+38+(j-1)*13

@@ -231,7 +231,8 @@ func animate(b) -> void:
 	var k:=smoothstep(0,.49,t)*(1.-smoothstep(DURATION[thought]-.56,DURATION[thought],t))*smoothstep(.0,1.,influence)
 	match thought:
 		WASH:
-			var stroke:=t*7.52+.26*sin(t*3.83)
+			k=smoothstep(.0,.65,t)*(1.-smoothstep(DURATION[WASH]-.68,DURATION[WASH],t))*smoothstep(.0,1.,influence)
+			var stroke:=t*6.16+.23*sin(t*3.36)
 			var lap:=.5+.5*sin(stroke)
 			b.scrub_turn=cos(stroke)*k
 			b.wash=k
@@ -259,7 +260,7 @@ func animate(b) -> void:
 			b.tail+=.6*arch
 			b.eyelid=maxf(b.eyelid,arch)
 		SNIFF:
-			var inhale:=absf(sin(t*6.1))
+			var inhale:=.5-.5*cos(t*8.34)
 			b.face+=Vector2(6.2+2*inhale,3.6*inhale)*k
 			b.neck-=.26*k
 			b.lean+=Vector2(4,2)*k
@@ -268,21 +269,21 @@ func animate(b) -> void:
 			var x:=62*sin(t*3.12+1.6)
 			b.light=k
 			b.glint=Vector2(x,9-absf(x)*.29-5.2*sin(5*t))
-			b.neck+=x*.0034*k
-			b.face+=Vector2(x*.155,5.0)*k
+			b.neck+=x*.00245*k
+			b.face+=Vector2(x*.115,4.5)*k
 			b.lean.x+=x*.067*k
-			b.eyes=Vector2(x/62,.54)
+			b.eyes=b.eyes.lerp(Vector2(x/62,.54),k)
 			var pulse:=maxf(0.,-cos(t*6.24))
 			var swat:=pulse*pulse*k
 			b.light_turn=sin(t*6.24)*swat
 			# 光点穿过身体中线时正好是抬爪最高处。按来向选爪，等落地后才换手。
 			b.lift[0 if sin(t*3.12)<0 else 1]=swat*.33
 		FLUFF:
-			var shake:=sin(15*t)*k
+			var shake:=sin(12.8*t)*k*(.77+.23*cos(t*2.2))
 			b.face+=Vector2(3.4*shake,-2.4*k)
-			b.neck+=.132*shake
-			b.lean.x+=1.9*sin(15*t-.9)*k
-			b.flutter+=Vector2(shake,-shake)*.74
+			b.neck+=.098*shake
+			b.lean.x+=1.55*sin(12.8*t-.9)*k
+			b.flutter+=Vector2(shake,-shake)*.56
 			b.tail+=.47*k
 			b.eyelid=maxf(b.eyelid,.92*k)
 
@@ -294,8 +295,10 @@ func animate(b) -> void:
 			b.neck+=glance*.235
 			b.face+=Vector2(glance*8.3,-5.8*k)
 			b.lean.x+=handed*k*(1.-1.62*smoothstep(1.72,2.28,t))*4.2
-			var flick:=sin(t*15.)*exp(-3.5*fmod(t,1.45))
-			b.flutter[0 if side<0 else 1]+=k*(-.41+flick)
+			var age:=fmod(t,1.45)
+			var flick:=sin(age*14.5)*exp(-3.8*age)*(1.-smoothstep(.82,1.45,age))
+			var right:=smoothstep(-.48,.48,side)
+			b.flutter+=Vector2(1.-right,right)*k*(-.41+flick)
 			b.tail+=k*(.53+.23*sin(t*6.))
 		NUZZLE:
 			var sway:=sin((t-.47)*2.24)
@@ -327,7 +330,7 @@ func animate(b) -> void:
 			var dart:=pow(maxf(0.,sin((t-.96)*4.45)),2.5)
 			b.tail+=k*(.71+1.12*sin(t*4.45-.82))
 			b.eyes=b.eyes.lerp(Vector2(.85,.56),chase_k)
-			b.neck+=.245*chase_k
+			b.neck+=.203*chase_k
 			b.face+=Vector2(8.+dart*1.8,6.2+dart*3.1)*chase_k
 			b.lean+=Vector2(3.3*chase_k,1.6*dart*chase_k)
 			b.reaching.y=.69*dart*chase_k

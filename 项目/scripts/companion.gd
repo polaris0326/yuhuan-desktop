@@ -64,7 +64,7 @@ var knead_swing:=0.
 var light_turn:=0.
 
 # 连续招呼只记最近的一次，先把当前前爪收回，避免直接切换到另一条腿。
-const RETURN_TIME:=.225
+const RETURN_TIME:=.277
 var next_side:=-1
 var returning:=0.
 var return_greeting := 4.0
@@ -104,6 +104,7 @@ func tune(value:Vector4i,span:int=1) -> void:
 var flutter := Vector2.ZERO
 var peek := 0.0
 var armed := true
+var tracking:=Vector2.ZERO
 var gestures:=true
 var free_time:=true
 var wash:=0.
@@ -157,6 +158,7 @@ func _start_wave(side:int) -> void:
 	returning=0.
 
 func _request_wave(side:int) -> void:
+	end_copy()
 	if salute>.036 and salute<.88:
 		next_side=side
 		return
@@ -281,7 +283,9 @@ func advance(dt:float, auto_rest:bool, toy_target:Variant=null, carried:=false) 
 	since_hit+=dt
 	since_stroke+=dt
 	heart+=dt
-	salute+=dt*(wave_speed if salute<.88 else 1.)
+	# 有道具时先收腕。眼神和耳朵立即回应，招手的时间从爪子空出来时起算。
+	var occupied:=board.blend>.002 or maxf(wash,maxf(knead,stretch))>.023 or reaching.length()>.025 or light>.025
+	if salute>.062 or not occupied:salute+=dt*(wave_speed if salute<.88 else 1.)
 	if next_side>=0:
 		returning+=dt
 		if returning>=RETURN_TIME or salute>=.88:
@@ -332,10 +336,10 @@ func advance(dt:float, auto_rest:bool, toy_target:Variant=null, carried:=false) 
 		mouse_decided=false
 		if mode==2:mode=0
 	if play or carried: end_copy()
-	typing=move_toward(typing,1 if mode==1 else 0,dt*(11.8 if mode==1 else 3.6))
-	mouse_use=move_toward(mouse_use,1 if mode==2 else 0,dt*(7 if mode==2 else 3.6))
+	typing=move_toward(typing,1 if mode==1 else 0,dt*(4.25 if mode==1 else 3.6))
+	mouse_use=move_toward(mouse_use,1 if mode==2 else 0,dt*(4.1 if mode==2 else 3.6))
 	if mode!=2:mouse_target=Vector2.ZERO
-	mouse_pad=mouse_pad.lerp(mouse_target,1.-exp(-dt*30))
+	mouse_pad=mouse_pad.lerp(mouse_target,1.-exp(-dt*20.))
 	# 不直接把指针位置套在头上。先动眼，再转颈，最后由脊柱移重心。
 	var pointer:=Vector2.ZERO
 	if play:
@@ -358,8 +362,9 @@ func advance(dt:float, auto_rest:bool, toy_target:Variant=null, carried:=false) 
 		pointer.y-=92*sin(return_greeting*PI/1.2)
 	var desired:=Vector2(pointer.x/95,pointer.y/86).limit_length(1)
 	desired*=1-sleep
-	eyes=eyes.lerp(desired,1-exp(-dt*24))
-	look=look.lerp(eyes,1-exp(-dt*10.8))
+	tracking=tracking.lerp(desired,1-exp(-dt*16.))
+	eyes=tracking
+	look=look.lerp(tracking,1-exp(-dt*8.6))
 	attention=attention.lerp(look,1-exp(-dt*5.4))
 	var greeting:=sin(PI*clampf(salute/.86,0,1))*wave_weight
 	var bob:=sin(PI*clampf(return_greeting/.74,0,1))

@@ -401,7 +401,7 @@ func _looks() -> void:
 	_chip(20,"回到坐姿",Rect2(180,384,142,32))
 
 func _habits() -> void:
-	_heading(cfg.modes[cfg.active].label+"    ·    自主活动频率",101)
+	_heading(cfg.modes[cfg.active].label+"    ·    活动与巡航节奏",101)
 	_segments(137,80,["安静些","日常","活泼些"],cfg.rate)
 	_line(172)
 	_row(64,"自己找玩具",198,"",int(cfg.play))

@@ -180,6 +180,7 @@ func _apply_settings(cfg:ConfigFile) -> void:
 	avoid_fullscreen=bool(cfg.get_value("pet","fullscreen",true))
 	idle_lock=bool(cfg.get_value("pet","lock",true))
 	life.change_rate(int(cfg.get_value("pet","rate",1)),true)
+	patrol.rate=life.rate
 	for i in range(1,8):
 		life.preference[i]=clampi(int(cfg.get_value("favorites",str(i),0)),0,14)
 	sense=bool(cfg.get_value("pet","sense",true))
@@ -458,6 +459,9 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 		rig.in_front(self,art,toys,height_factor)
 	if toys.mode!=0:
+		# 玩具会重绘脸和爪子的前景，嘴型跟随最后一层脸部网格。
+		if b.voice_motion.x>.035 and rig.lips.awake:
+			rig.lips.draw(self,rig.points,rig.rest,height_factor,b.voice_motion.x)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*height_factor)
 		toys.sparks(self)
 		draw_set_transform(Vector2.ZERO)
@@ -501,7 +505,7 @@ func _listen() -> void:
 func _copy(keys:int,clicks:int,move:Vector2) -> void:
 	var prior:=b.tap_count
 	var pushes:=b.click_count
-	b.follow(keys,clicks,move,recital.hands==0. and b.love<.03 and b.salute>.89 and not pointer_down and not moving and life.thought==0)
+	b.follow(keys,clicks,move,waiting_gesture<0 and recital.hands==0. and b.love<.03 and b.salute>.89 and not pointer_down and not moving and life.thought==0)
 	for j in b.tap_count-prior:sfx.play("key",-5.)
 	for j in b.click_count-pushes:sfx.play("click",-3.)
 
@@ -561,10 +565,17 @@ func _advance(dt:float) -> void:
 		b.breath=sin(life.nap_age*1.94)*1.45
 		b.tail*=.09
 		b.lean*=.15
+	# 连续点选摸头、伸爪、摇尾时，只保留最后一次请求。前一个动作先把腕和肩放稳。
+	if waiting_gesture>=0 and life.thought==0 and b.salute>.92 and b.board.blend<.001 and recital.hands<.001:
+		life.begin(Habits.LISTEN+waiting_gesture-140)
+		if waiting_gesture==141:sfx.react("pet",1.,false)
+		else:sfx.play("brush",-11.)
+		waiting_gesture=-1
 	life.animate(b)
 	b.respond(sfx.expression())
-	var idle:bool=toys.mode==0 and pose_id==0 and not life.napping and dinner.kind==0 and life.thought==0
+	var idle:bool=waiting_gesture<0 and toys.mode==0 and pose_id==0 and not life.napping and dinner.kind==0 and life.thought==0
 	idle=idle and b.typing+b.mouse_use<.001 and b.salute>.96 and b.love<.04 and b.flit>=4.6
+	if pose_id!=0 or toys.mode!=0 or life.napping or dinner.kind!=0:recital.reset()
 	recital.animate(dt,radio,b,idle and not moving and not pointer_down and b.sleep<.48)
 	dinner.advance(dt,b,sfx)
 	if life.thought==Habits.TOUCH and not life.finishing:
@@ -589,6 +600,7 @@ var idle_lock:=true
 var active_idle:=0.
 var tray_bits:=-1
 var pending_solo:=false
+var waiting_gesture:=-1
 var skip_save:=false
 var probe_tick:=-1
 var probe_point:=Vector2i.ZERO
@@ -750,7 +762,7 @@ func _patrol_tick(dt:float) -> void:
 		if win.position!=corner:win.position=corner
 	_refresh_hit()
 	queue_redraw()
-	_cadence(30 if patrol.phase==patrol.WAIT else 0)
+	_cadence(30 if patrol.phase==patrol.WAIT and patrol.turn==0. and patrol.age>1.4 else 0)
 
 func _sleep_mark() -> Vector2:
 	return draw_origin+Vector2(sz.x*.19,0.)
@@ -798,6 +810,7 @@ func _rise() -> void:
 
 func _do_life(dt:float) -> void:
 	if pending>=0 or hidden_pet or quick!=null or pointer_down or moving:return
+	if waiting_gesture>=0 and life.thought==0:return
 	# 小憩或主动哄睡时不探测全局输入。久坐离开后再回来，持续活动才叫醒它。
 	if life.napping and not life.hand_nap and not life.light_nap and sense and not trial and not film and life.nap_age>16.:
 		var tick:=_pulse()
@@ -927,6 +940,7 @@ func _process(delta:float) -> void:
 
 
 func _greet() -> void:
+	waiting_gesture=-1
 	life.touch(0)
 	life.release_action()
 	interactions+=1
@@ -943,6 +957,7 @@ func _feed(kind:int) -> void:
 	dinner.start(kind,b,sfx)
 
 func _switch_mode(kind:int) -> void:
+	waiting_gesture=-1
 	dinner.start(0,b,sfx)
 	if kind!=0:sfx.play("select",-6.)
 	toys.start(kind)
@@ -1001,16 +1016,23 @@ func _choose(id:int) -> void:
 		if hidden_pet:_visibility(false)
 		pending=-1
 		modulate.a=1.
-		_switch_mode(0)
+		if pose_id!=0 or toys.mode!=0 or life.napping:
+			_switch_mode(0)
+			_present()
+		b.wake()
+		b.end_copy()
 		b.since_tap=9.
-		life.begin(Habits.LISTEN+id-140)
-		if id==141:sfx.react("pet",1.,false)
-		else:sfx.play("brush",-11.)
-		_present()
+		life.release_action()
+		waiting_gesture=id
 		return
 	if id==125:
 		if loft!=null:_leave_loft()
 		_sleep_now()
+		return
+	if id==50 and pose_id==0 and toys.mode==0 and not life.napping and loft==null:
+		waiting_gesture=-1
+		life.release_action()
+		b.end_copy()
 		return
 	if id in [121,122] and pose_id==0 and toys.mode==0:
 		_affection(id)
@@ -1458,9 +1480,14 @@ func _quick_pick(id:int) -> void:
 	_choose(id)
 
 func _affection(id:int) -> void:
+	waiting_gesture=-1
 	life.release_action()
-	_switch_mode(0)
-	_present()
+	if pose_id!=0 or toys.mode!=0 or life.napping:
+		_switch_mode(0)
+		_present()
+	else:
+		b.wake()
+		b.end_copy()
 	if id==122:
 		_greet()
 		return
@@ -1562,6 +1589,9 @@ func _verify() -> void:
 		return
 	if not preload("res://scripts/companion_checks.gd").profiles():
 		_fail("配置隔离、模式恢复或迁移失败")
+		return
+	if not preload("res://scripts/companion_checks.gd").motion():
+		_fail("设备收爪或切换玩具时的爪垫坐标异常")
 		return
 	if not preload("res://scripts/companion_checks.gd").patrol():
 		_fail("巡航边界、帧率或节奏异常")

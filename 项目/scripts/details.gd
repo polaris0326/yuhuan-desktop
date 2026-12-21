@@ -14,7 +14,7 @@ func _round(c:CanvasItem,rect:Rect2, col:String,r:int) -> void:
 func keyboard(c:CanvasItem, center:Vector2, sc:float, b) -> void:
 	var k=b.board
 	if k.using_mouse:return
-	var t:float=smoothstep(.0,.82,k.blend)
+	var t:float=k.blend
 	if t<=.027:return
 	var at:Vector2=center+Vector2(0,8).lerp(k.ZERO+Vector2(0,k.shift),t)
 	c.draw_set_transform(at*sc,0,Vector2(sc*(.85+.15*t),sc*t))
@@ -128,7 +128,7 @@ func badge(c:CanvasItem,p:Vector2,sc:float) -> void:
 func mouse_device(c:CanvasItem,mid:Vector2,sc:float,b) -> void:
 	var k=b.board
 	if not k.using_mouse or k.blend<.008:return
-	var a:float=smoothstep(.0,.855,k.blend)
+	var a:float=k.blend
 	var center:Vector2=k.mouse_home(mid)
 	c.draw_set_transform((center+Vector2(0.,7.*(1.-a)))*sc,0,Vector2(.84+.16*a,a)*sc)
 	_round(c,Rect2(-22,-16,48,34),"345153",9)

@@ -53,12 +53,12 @@ var paw_error:=0.0
 
 func prepare(id:int, frame:int, region:Rect2, sz:Vector2, texture:Texture2D, claw:Vector2, outline:Array=[]) -> void:
 	var k:="%d-%d-%.2f,%.2f"%[id,frame,sz.x,sz.y]
+	pad=claw*sz
 	if key==k: return
 	key=k
 	style=id
 	pose=frame
 	size=sz
-	pad=claw*size
 	low=frame==4
 	reach=frame==5
 	var spec:Array=REST[id]
@@ -253,6 +253,17 @@ var chest_color:=PackedColorArray()
 var chest_idx:=PackedInt32Array()
 var cut:=[PackedColorArray(),PackedColorArray(),PackedColorArray(),PackedColorArray()]
 var detached:=0
+
+# 起落爪的最初两三个像素，用每只腕的独立权重交接底图。离地后原前腿必须整条剔除。
+func _fur_mask() -> PackedColorArray:
+	if detached==0 or (limb_blend.x in [.0,1.] and limb_blend.y in [.0,1.]):return cut[detached]
+	var fur:PackedColorArray=cut[0].duplicate()
+	for i in fur.size():
+		var a:=lerpf(1.,cut[1][i].a,limb_blend.x)
+		var b:=lerpf(cut[2][i].a,cut[3][i].a,limb_blend.x)
+		fur[i].a=lerpf(a,b,limb_blend.y)
+	return fur
+
 
 func _split_chest(region:Rect2,texture:Texture2D) -> void:
 	var limits:Array=BIB_BOUNDS[style]
@@ -462,6 +473,8 @@ func draw_arms(c:CanvasItem,texture:Texture2D,pos:Vector2,sc:float) -> void:
 		if keys.blend>.0001 and (not keys.using_mouse or side==1):
 			var mid:=Vector2((wrist[0].x+wrist[1].x)*.5,size.y)
 			keys.place(verts,col,side,style,limb_base[side],mid,layer,pos,sc)
+			if limb_blend[side]<1.:
+				for v in col.size():col[v].a*=limb_blend[side]
 			keys.shade(c,side,style,mid,verts,pos,sc)
 			if style==2:continue
 			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),layer.faces,verts,col,layer.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
@@ -471,7 +484,7 @@ func draw_arms(c:CanvasItem,texture:Texture2D,pos:Vector2,sc:float) -> void:
 		if style==2:
 			_plush_arm(c,side,pos,sc)
 		else:
-			var scale_width:=1.+lift_body[side]*.19+.23*greeting[side]+.10*bloom[side]
+			var scale_width:=1.+lift_body[side]*.212+.21*greeting[side]+.10*bloom[side]
 			for i in verts.size():
 				var t:float=(verts[i].y-elbows[side].y)/(wrist[side].y-elbows[side].y)
 				var x:float=verts[i].x-lerpf(elbows[side].x,wrist[side].x,t)
@@ -489,7 +502,7 @@ func draw_arms(c:CanvasItem,texture:Texture2D,pos:Vector2,sc:float) -> void:
 						var p:float=[.0,.0,.0,.0,.0,.0,-.29,-.04,.31,.56,.73,.84][i/7]
 						t=lerpf(t,1.+p*wide/dist,weight)
 					if i/7>=6:edge=maxf(.84,edge)
-				col[i].a*=1.-smoothstep(.17,.76,mix)*edge
+				col[i].a*=limb_blend[side]*(1.-smoothstep(.17,.76,mix)*edge)
 				verts[i]=(pos+_curve(side,t,x*scale_width,1.))*sc
 			RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),layer.faces,verts,col,layer.uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
 		if mix>.001 and style!=2:
@@ -572,7 +585,7 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 		if reach:
 			endpoint+=Vector2(b.look.x*4.3,b.look.y*5.2)
 		var target:Vector2=hand-pos
-		var influence:float=a*clampf(1-maxf(0,(target-pad).length()-22)/31,0,1)
+		var influence:float=a*(1.-smoothstep(19.,65.,target.distance_to(pad)))
 		if toy.strike>0:
 			influence=smoothstep(.05,.85,follow)
 		endpoint=endpoint.lerp(target,influence)
@@ -638,14 +651,15 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 				root+=Vector2(-side*(6.8*reach+2.6*push),-8.4*reach-1.55*push)
 				target+=Vector2(-side*width*outward,-(20. if tiny else 26.)*reach-6.2*arc-6.4*push+4.9*press)
 				bend=5.15*reach+2.7*arc+2.68*push-1.1*press
-				curl=.31*reach+.19*push-.16*press
+				curl=.265*reach+.17*push-.136*press
 				turn=smoothstep(.18,.60,reach)*(.94+.06*push-.13*press)
 			elif wash>.001:
 				# 擦脸时向上经过耳下，回程贴向腮边，肘部随胸毛小幅上下移动。
 				var scrub:float=b.scrub
 				var rolling:float=b.scrub_turn
-				var contact:Vector2=skull*eye_centers[0]+breathe+Vector2(-9.-3.7*scrub+4.2*rolling,16.6+16.*scrub)
-				root+=Vector2(-5.4-2.4*rolling,-23.+5.*scrub-2.1*rolling)*wash
+				var rim:float=[-10.,-11.,-8.,-10.,-10.][style]
+				var contact:Vector2=skull*eye_centers[0]+breathe+Vector2(rim-4.2*scrub+2.8*rolling,12.3+12.*scrub)
+				root+=Vector2(-1.65-2.3*rolling,-16.4+3.2*scrub-1.81*rolling)*wash
 				target=target.lerp(contact,wash)+Vector2(-side*(20.+3.*rolling),-1.)*sin(wash*PI)
 				bend=(6.3+2.*rolling-1.5*scrub)*wash
 				curl=(.22-.23*rolling)*wash
@@ -689,6 +703,10 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 				root.y-=4.1*lift_k
 				root.x+=side*4.2*lift_k
 			limb_base[j]=root
+			# 手腕从下向上翻转时留出关节弧度，避免擦脸动作把整个掌背挤到一个点。
+			if wash>.0:
+				var gap:=target.distance_to(root)
+				target.x-=(1.-smoothstep(9.,26.,gap))*10.5*wash
 			limb_end[j]=target
 			var axis:=target-root
 			var length:=axis.length()
@@ -702,9 +720,10 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 			wrist_curl[j]=side*curl*gain
 			var device:bool=keys.blend>.0001 and (not keys.using_mouse or j==1)
 			var travel:=maxf(target.distance_to(wrist[j]),root.distance_to(elbows[j]+breathe*.58))
-			var active:bool=device or travel>.65 or b.knead>.018 or b.stretch>.055
-			if active:detached|=1<<j
-			limb_blend[j]=1. if active else 0.
+			var reveal:=smoothstep(.26,2.74,travel)
+			if device:reveal=maxf(reveal,smoothstep(.0001,.112,keys.blend))
+			limb_blend[j]=reveal
+			if reveal>.0:detached|=1<<j
 			pad_show[j]=turn
 			lift_body[j]=clampf(maxf(wash,wave)+b.knead*.46+b.stretch*.28+rise*.33+reach*1.52,0,1)
 	for i in rest.size():
@@ -716,7 +735,7 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 			if ears[i].y>0:face=face.lerp(right_ear*v,ears[i].y)
 			if pose==0:
 				if b.traits.x!=0:face+=lips.cheeks[i]*(.30 if b.traits.x==1 else .75)*b.ease*(1.-.77*jaw)
-				if iris[i]>0:face+=b.eyes*iris[i]
+				if iris[i]>0:face+=b.eyes*iris[i]*(1.-smoothstep(.0,.79,b.eyelid))
 			p=p.lerp(skull*face+breathe*spine[i],weights[i])
 		if tips[i]>0: p=p.lerp(tip*v,tips[i])
 		if moving and carry!=Vector2.ZERO:
@@ -734,8 +753,8 @@ func draw(c:CanvasItem, texture:Texture2D, pos:Vector2, scale:float, b, toy, han
 		if jaw>.035:p+=lips.offset[i]*jaw
 		points[i]=(pos+p+contour_offset[i])*scale
 	if pose==0:_undercoat(c,texture,pos,scale)
-	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),triangles,points,cut[detached] if pose==0 else tint,uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
-	if jaw>.035:lips.draw(c,points,rest,scale,jaw)
+	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),triangles,points,_fur_mask() if pose==0 else tint,uv,PackedInt32Array(),PackedFloat32Array(),texture.get_rid())
+	if jaw>.035 and not moving and not (pose==3 and b.food>0):lips.draw(c,points,rest,scale,jaw)
 	if pose==0 and b.warmth>.05 and b.traits.y==1 and b.eyelid<.26 and style in [0,3,4]:
 		# 在原有高光上提一点亮度，不改变眼睛、鼻尖和嘴线的轮廓。
 		var intensity:float=b.warmth*(1.-smoothstep(.045,.26,b.eyelid))
@@ -785,10 +804,12 @@ func _lids(c:CanvasItem,pos:Vector2,sc:float,b,movement:Vector2) -> void:
 var z_mask:=PackedColorArray()
 var z_topology:=PackedFloat32Array()
 var z_mode:=-1
+var z_size:=Vector2.ZERO
 var z_style:=-1
 func in_front(c:CanvasItem,texture:Texture2D,toys,sc:float) -> void:
 	if not (reach or low):return
-	if z_mode!=pose or z_style!=style or z_mask.size()!=points.size():
+	if z_mode!=pose or z_style!=style or z_size!=size or z_mask.size()!=points.size():
+		z_size=size
 		z_mode=pose
 		z_style=style
 		z_mask.resize(points.size())

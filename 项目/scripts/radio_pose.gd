@@ -23,17 +23,15 @@ func reset() -> void:
 	gaze=0.
 
 func animate(dt:float,music,b,available:bool) -> void:
-	if not available:
-		reset()
-		return
-	var wanted:int=music.selected if music.dance and music.playing() else -1
+	# 互动优先。唱盘进入收势时仍用原节拍的最后一帧接住两只前掌。
+	var wanted:int=music.selected if available and music.dance and music.playing() else -1
 	if wanted!=style and weight==0.:
 		style=wanted
 		energy=0.
 		gaze=0.
 	if style<0:return
 	var active:=wanted==style
-	weight=move_toward(weight,1. if active else 0.,dt*(2.15 if active else 3.3))
+	weight=move_toward(weight,1. if active else 0.,dt*(2.15 if active else (2.58 if available else 3.12)))
 	if weight==0.:
 		reset()
 		return
@@ -129,7 +127,7 @@ func animate(dt:float,music,b,available:bool) -> void:
 func draw(surface:CanvasItem,mid:Vector2,sc:float) -> void:
 	c=surface
 	# 从两爪之间抬起或收起设备，过渡期间不拉长胳膊。
-	var zoom:=hands*(2.-hands)
+	var zoom:=hands*(1.52-.52*hands)
 	var origin:=mid+Vector2(0.,-4.-3.*(1.-zoom))
 	if style==2:_decks(origin,sc,zoom)
 	elif style==4:_piano(origin,sc,zoom)

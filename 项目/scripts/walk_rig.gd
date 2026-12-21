@@ -3,11 +3,11 @@ extends RefCounted
 # 五张站姿原画的落脚标定（以脚底中心为原点，面朝左）。
 # 两前腿分界、胸腹分界、两后腿分界、尾根、腕部上沿、步长、抬爪高度。
 const LIMBS:=[
-	[-32.,-6.,31.,53.,-28.,61.,10.],
-	[-28.,0.,28.,52.,-23.,48.,7.5],
-	[-36.,-12.,8.,30.,-17.,36.,5.],
-	[-38.,-6.,24.,43.,-31.,66.,11.],
-	[-29.,0.,30.,52.,-20.,49.,7.]
+	[-32.,-6.,31.,53.,-28.,53.,8.3],
+	[-28.,0.,28.,52.,-23.,44.,6.5],
+	[-36.,-12.,8.,30.,-17.,33.,4.5],
+	[-38.,-6.,24.,43.,-31.,55.,9.],
+	[-29.,0.,30.,52.,-20.,44.,6.5]
 ]
 # 两眼和半径的标定沿用站姿的脚底坐标，眼睑、耳根和尾根分别绑定。
 const GAZE:=[
@@ -47,6 +47,8 @@ var tris:=PackedInt32Array()
 var fixed:=PackedVector2Array()
 var weights:=PackedVector4Array()
 var knee:=PackedFloat32Array()
+var flex:=PackedFloat32Array()
+var clearance:=0.
 var leg:=PackedInt32Array()
 var points:=PackedVector2Array()
 var contour:=PackedVector2Array()
@@ -70,6 +72,8 @@ func bind(coat) -> void:
 	tris.clear()
 	weights.clear()
 	knee.clear()
+	flex.clear()
+	clearance=(absf(rule[4])+9.)*.406
 	leg.clear()
 	fixed.clear()
 	contour.clear()
@@ -126,6 +130,9 @@ func bind(coat) -> void:
 				seam.append(border*smoothstep(rule[4],-2.,p.y))
 				offsets.append(_face_weights(p))
 				knee.append(hinge)
+				var flex_w:=smoothstep(rule[4]-13.,-4.,p.y) if which<4 else .0
+				if which==3:flex_w*=1.-smoothstep(end-4.,end+1.,p.x)
+				flex.append(flex_w)
 				base.append(p)
 				uv.append(pt/Vector2(tex.get_size()))
 				leg.append(which)
@@ -197,8 +204,8 @@ func pose(time:float,stride:float,drive:float,turn:float,coil:float,air:float,pi
 	curl=turn
 	turn_step=sin(PI*turn)
 	turn_in=smoothstep(.05,.36,turn)*(1.-smoothstep(.40,.8,turn))
-	pivot_back=smoothstep(.52,.76,turn)
-	tucked=smoothstep(.52,.823,turn)
+	pivot_back=smoothstep(.36,.89,turn)
+	tucked=smoothstep(.4,.91,turn)
 	draw_head=smoothstep(.04,.97,turn)
 	draw_body=smoothstep(.08,1.,turn)
 	angle=pitch
@@ -214,7 +221,6 @@ func pose(time:float,stride:float,drive:float,turn:float,coil:float,air:float,pi
 			var ease:=smoothstep(.04,.53,turn) if lead else smoothstep(.38,.99,turn)
 			pad+=Vector2(3.5 if front else -4.6,-8. if front else -5.)*sin(ease*PI)
 		pads[i]=pad
-	for i in fixed.size():contour[i]=_point(fixed[i],base.size()+i,4)
 
 func _point(p:Vector2,i:int,k:int) -> Vector2:
 	var w:=weights[i]
@@ -233,6 +239,11 @@ func _point(p:Vector2,i:int,k:int) -> Vector2:
 		var delta:=p-pivot_tail
 		v+=w.w*(delta.rotated(tip_wave)-delta)*.68
 		if skin==0 or skin==3:v.y-=smoothstep(-17.,-7.,p.y)*maxf(.0,v.y-p.y)*.49
+	if k<4:
+		# 肩背下沉与脚掌上抬同时发生时，屈伸从大腿分担，留出腕掌厚度。
+		var dy:=pads[k].y-leg_base.y
+		var lift:=maxf(-clearance,dy)
+		v.y+=(leg_base.y-pads[k].y)*w.x+lift*flex[i]
 	v+=pads[k]*w.x
 	if k<4 and seam[i]>.0:
 		var gap:=pads[k+2].x-pads[k].x if k<2 else pads[k].x-pads[k-2].x
@@ -240,22 +251,31 @@ func _point(p:Vector2,i:int,k:int) -> Vector2:
 		v.y-=3.15*roundness*smoothstep(-9.,.0,p.y)
 		v.x+=(1. if k<2 else -1.)*roundness*1.93
 	if k!=4:v.x+=bend*((1. if k%2==0 else -1.)*(squash*2.6-pads[k].y*.32))
+	# 贴地的腹毛、尾尖和脚趾不能被背部下沉带到平台下方。
+	if v.y>p.y and p.y> -30.:
+		var room:=maxf(.0,-p.y)
+		v.y=lerpf(v.y,p.y+minf(v.y-p.y,.67*room),smoothstep(-30.,-13.,p.y))
 	if angle!=0.:v=(v+Vector2(0,46)).rotated(angle)-Vector2(0,46)
 	v.x*=scale_x
 	if curl>0.:
 		var bias:=lerpf(draw_body,draw_head,w.z)
-		v.x=lerpf(v.x,v.x*.22,bias)
+		v.x=lerpf(v.x,v.x*.50,bias)
 		# 回望时口鼻先朝里收，脚下先收步再转向。
 		v.x+=turn_in*(w.z*maxf(.0,-p.x-38.)*.11+(.0 if k==4 else w.x*1.25))
 		# 尾巴先转到背后，再从新方向出现。旧尾在腰线内收住。
 		v.x-=w.w*8.*pivot_back
-		# 身体转向景深时把后腿收进胸口后面再换侧，透明淡出会在桌面露出细长的灰色腿影。
-		v.x=lerpf(v.x,-39.*(1.-curl),tucked)
-		v.y=lerpf(v.y,-47.,tucked*.46)
-		if curl>=.343 and p.x<18.:
-			# 颈后顺着肩坡平滑接到背部，不让侧脸上的耳尖从新头顶透出。
+		# 侧腹沿椭圆弧收至肩后。保持背线和脚掌的厚度，尾尖最后转入身后。
+		var bow:=smoothstep(.125,.34,curl)*w.z
+		v.x=lerpf(v.x,-33.+(v.x+33.)*.73,bow)
+		v.y=lerpf(v.y,-77.+(v.y+77.)*.78,bow)
+		v.x=lerpf(v.x,-17.*(1.-curl)+.37*v.x,tucked)
+		var fold:=smoothstep(.43,.84,curl)*w.w
+		v.x=lerpf(v.x,2.+.12*v.x,fold)
+		v.y=lerpf(v.y,-36.+.34*(v.y+36.),smoothstep(.34,.75,curl)*smoothstep(.04,.68,w.w))
+		v.y=lerpf(v.y,-45.,tucked*.33)
+		if p.x<18.:
 			var ridge:=lerpf(-70. if skin!=2 else -64.,-85.,smoothstep(-25.,18.,p.x))
-			v.y=maxf(v.y,ridge)
+			v.y=lerpf(v.y,maxf(v.y,ridge),smoothstep(.32,.56,curl))
 		v.y+=curl*(-w.w*13.-bend*2.-w.x*5.)+turn_step*(w.y*2.3-w.w*6.)
 	return v
 
@@ -264,15 +284,18 @@ func draw(c:CanvasItem) -> void:
 		points[i]=_point(base[i],i,leg[i])
 		if curl>0.:
 			var p:=base[i]
-			var hide:=0.
-			if curl>=.343:
-				# 站姿的头、胸和两只前爪已经交给正面网格，同一帧只保留一副五官和前腿。
-				hide=1.-smoothstep(-30.,-13.,p.x)
-				if (leg[i]==0 or leg[i]==2) and p.y>-32.:hide=1.
+			# 耳、脸先转过去，然后换支撑爪和后腰。每个部位在独立的角度区间交接。
+			var face:=1.-smoothstep(-29.,-10.,p.x)
+			var hand:=smoothstep(-40.,-18.,p.y) if leg[i] in [0,2] else 0.
+			var hide:=lerpf(smoothstep(.675,.88,curl),smoothstep(.305,.354,curl),face)
+			hide=lerpf(hide,smoothstep(.304,.35,curl),hand)
+			if leg[i]==4:hide=maxf(hide,smoothstep(.53,.695,curl))
 			ink[i]=Color(1.,1.,1.,1.-hide)
 	RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(),tris,points,ink if curl>0. else PackedColorArray([Color.WHITE]),uv,PackedInt32Array(),PackedFloat32Array(),tex.get_rid())
 
 func hull(feet:Vector2,factor:float,face:float) -> PackedVector2Array:
+	# 在各动作完成骨骼调整后生成命中轮廓。
+	for i in fixed.size():contour[i]=_point(fixed[i],base.size()+i,4)
 	var mark:=contour.duplicate()
 	if curl>0.:
 		var side:=Vector2(-face,1.)
@@ -286,9 +309,13 @@ func hull(feet:Vector2,factor:float,face:float) -> PackedVector2Array:
 		var p:=paw_marks[k]+pads[k]
 		if angle!=0.:p=(p+Vector2(0,46)).rotated(angle)-Vector2(0,46)
 		mark.append(p)
+		# 对角步抬脚时，脚跟与腕关节的位移小于趾尖。把内侧踝点也算入轮廓。
+		var heel:Vector2=paw_marks[k]+pads[k]*.43+Vector2(0.,-3.5)
+		if angle!=0.:heel=(heel+Vector2(0.,46.)).rotated(angle)-Vector2(0.,46.)
+		mark.append(heel)
 	var poly:=PackedVector2Array()
 	var flip:=Vector2(-face,1.)
 	for p in mark:
 		for d in [Vector2(-15,-12),Vector2(15,-12),Vector2(-15,12),Vector2(15,12)]:
-			poly.append((feet+p*flip+d)*factor)
+			poly.append(((feet+p*flip+d)*factor).round())
 	return Geometry2D.convex_hull(poly)

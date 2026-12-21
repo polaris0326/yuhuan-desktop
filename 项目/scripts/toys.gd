@@ -228,7 +228,7 @@ func preparation() -> float:
 	if mode==WHEEL:
 		return 1-smoothstep(.0,.52,wait) if not held else .16
 	var dist:=home.distance_to(aim())
-	var anticipation:=1.0-smoothstep(18.0,76.0,dist)
+	var anticipation:=1.0-smoothstep(19.0,94.0,dist)
 	return anticipation*(1.0-smoothstep(.0,.6,wait))
 
 func origin(sz: Vector2, style: int) -> Vector2:
@@ -334,8 +334,8 @@ func high_pose() -> bool:
 func _flower(dt:float) -> void:
 	if held: return
 	var target:=home+Vector2(-11+7*sin(clock*2.6),6+4*cos(clock*3))
-	velocity+=((target-prop)*41-velocity*2.33)*dt
-	prop+=velocity.limit_length(591)*dt
+	velocity+=((target-prop)*19.4-velocity*3.42)*dt
+	prop+=velocity.limit_length(333.)*dt
 	if prop.y<22 or prop.y>FLOOR_Y-17:
 		prop.y=clampf(prop.y,22,FLOOR_Y-17)
 		velocity.y*=-.37
@@ -344,7 +344,7 @@ func _flower(dt:float) -> void:
 		velocity.x*=-.45
 	if wait<=0 and prop.distance_to(home)<18.0:
 		_touch(prop)
-		velocity=Vector2(-538,-75+sin(clock*2.3)*92)
+		velocity=Vector2(-315,-53+sin(clock*2.3)*71)
 		wait=1.75
 
 func _bubble(dt:float) -> void:
@@ -399,12 +399,12 @@ func _moth(dt:float) -> void:
 	if held: return
 	var t:=clock*2.3
 	var target:=home+Vector2(-84*(1+cos(t)),sin(t)*46-11*sin(t*3))
-	var accel:Vector2=(target-prop)*76-velocity*13
-	velocity=(velocity+accel*dt).limit_length(432)
+	var accel:Vector2=(target-prop)*57-velocity*12.1
+	velocity=(velocity+accel*dt).limit_length(349.)
 	prop=(prop+velocity*dt).clamp(Vector2(22,22),Vector2(255,202))
 	if prop.distance_to(home)<18 and wait<=0:
 		_touch(prop)
-		velocity=Vector2(-344,-236)
+		velocity=Vector2(-274,-184)
 		wait=1.48
 
 func _spring_art(c:CanvasItem) -> void:

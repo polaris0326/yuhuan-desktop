@@ -131,11 +131,14 @@ func draw(c:CanvasItem,at:Vector2,sz:Vector2,sc:float,id:int,b,rig,texture:Textu
 	var point:Vector2=at+rig.skull*mouth
 	var center:=_basin(at,sz,id)
 	var f:=_opening()
-	if f<.01:return
-	c.draw_set_transform(center*sc,0.,Vector2.ONE*sc*f)
+	if f<.01:
+		if b.voice_motion.x>.035 and rig.lips.awake:rig.lips.draw(c,rig.points,rig.rest,sc,b.voice_motion.x)
+		return
 	_surface(c,center,sc,f)
 	# 碗在前爪之前。只把与碗口重叠的下巴和胡须还原到水面之前。
 	_muzzle(c,rig,texture,sc,id,center)
+	if b.voice_motion.x>.035 and rig.lips.awake:
+		rig.lips.draw(c,rig.points,rig.rest,sc,b.voice_motion.x)
 	c.draw_set_transform(center*sc,0.,Vector2.ONE*sc*f)
 	if taking and kind==1 and b.nod>.41:
 		var start:=point-center
